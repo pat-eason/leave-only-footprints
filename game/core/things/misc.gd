@@ -36,6 +36,14 @@ class Station extends Interactable:
 	func build(wd: Node, d: Dictionary) -> Station: spread = float(d.get("spread", 0.5)); reach = 2.6; setup(wd, "", d); return self
 	func point() -> Vector3: return global_position + Vector3.UP * float(def.get("h", 1.2))
 	func verb(_p: Player) -> String: return def.verb
+	func hold_time(_p: Player) -> float: return float(def.get("hold", 0.0))
+	## a station is an invisible spot; what lights up is the furniture it belongs to
+	func lit_nodes() -> Array:
+		var best: Node3D = null; var bd := 4.0
+		for n in world.props.b.props_root.get_children(): if n.get_meta("def", {}).get("m", "") == def.get("of", "-"): var d: float = n.global_position.distance_to(global_position); if d < bd: bd = d; best = n
+		if best == null: return []
+		var o := best.find_children("*", "MeshInstance3D", true, false); if best is MeshInstance3D: o.append(best)
+		return o
 	func use(p: Player) -> void: world.session.station(def.station, p)
 class Safe extends Interactable:
 	var door: Node3D

@@ -22,20 +22,45 @@ func alt_verb(_p: Player) -> String: return ""
 func hold_time(_p: Player) -> float: return 0.0
 func use(_p: Player) -> void: pass
 func alt(_p: Player) -> void: pass
+## true when the player has to keep the button down
+func holds(p: Player) -> bool: return hold_time(p) > 0.0
+## what to say while it is being held, and how far along it is (-1 = no end)
+func busy_text(_p: Player) -> String: return "Keep holding"
+func progress() -> float: return -1.0
+## what lights up when you look at it
+func lit_nodes() -> Array:
+	var o := find_children("*", "MeshInstance3D", true, false)
+	if o.is_empty() and get_parent() is Node3D and get_parent() is not StageWorld and get_parent().name != "Actors": o = get_parent().find_children("*", "MeshInstance3D", true, false); if get_parent() is MeshInstance3D: o.append(get_parent())
+	return o
+static var _rim: ShaderMaterial
+var _lit := []
+func light_up(on: bool) -> void:
+	for m in _lit: if is_instance_valid(m): m.material_overlay = null
+	_lit = []; if not on: return
+	if _rim == null: _rim = ShaderMaterial.new(); _rim.shader = load("res://shaders/outline_mask.gdshader"); _rim.render_priority = 10; var o := ShaderMaterial.new(); o.shader = load("res://shaders/outline.gdshader"); o.render_priority = 11; _rim.next_pass = o
+	for m: MeshInstance3D in lit_nodes():
+		if m.mesh == null or not m.is_visible_in_tree(): continue
+		m.set_instance_shader_parameter("middle", m.get_aabb().get_center()); m.material_overlay = _rim; _lit.append(m)
 func working(_p: Player, _dt: float) -> bool: return false
 func done(_p: Player) -> void: pass
 func handle(_a: String, _args: Dictionary, _pid: int) -> Dictionary: return {}
 func apply_state(_s: Dictionary, _patch: Dictionary, _instant: bool) -> void: pass
 func st() -> Dictionary: return World.get_state(id)
 func sound(n: String, db := -4.0, pitch := 1.0) -> void: Sfx.at(n, point(), db, pitch)
+## The thing the camera is pointed nearest to, within arm's reach of the body. Deliberately generous: about 11 degrees
+## off centre in first person, 17 in third, more for big things, and it sticks to what you already have.
 static func pick(p: Player) -> Interactable:
-	viewer = p; var o := p.eye_pos(); var d := p.look_dir(); var best: Interactable = null; var bs := INF; var sp := p.get_world_3d().direct_space_state
+	viewer = p; var sp = p.get_world_3d().direct_space_state; var body = p.eye_pos(); var o = body; var d = p.look_dir()
+	if p.third and p.cam: o = p.cam.global_position; d = -p.cam.global_basis.z
+	var best: Interactable = null; var bs := INF; var slack := deg_to_rad(17.0 if p.third else 11.0)
 	for t in all:
 		if not t.is_visible_in_tree(): continue
-		var v := t.point() - o; var L := v.length(); if L > t.reach or L < 0.05: continue
-		var along := v.dot(d); if along < 0.0: continue
-		var off := (v - d * along).length(); var r := t.spread + 0.05 * L; if off > r: continue
-		var s := off / r + L * 0.25; if s >= bs or t.verb(p) == "" and t.alt_verb(p) == "": continue
-		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + v * (1.0 - 0.06 / L), 1)); if h and h.position.distance_to(t.point()) > 0.24 and not t.is_ancestor_of(h.collider): continue
+		var pt := t.point(); var L := pt.distance_to(body); if L > t.reach + (0.35 if p.third else 0.0): continue
+		var v = pt - o; var lv := maxf(v.length(), 0.05); var off = v.angle_to(d); var allow := slack + atan(t.spread / lv); if off > allow: continue
+		var s = off / allow + L * 0.22 - (0.22 if t == p.focus else 0.0); if s >= bs or (t.verb(p) == "" and t.alt_verb(p) == ""): continue
+		if not t.seen_from(sp, body): continue
 		best = t; bs = s
 	return best
+func seen_from(sp: PhysicsDirectSpaceState3D, o: Vector3) -> bool:
+	var v := point() - o; var L := v.length(); if L < 0.05: return true
+	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + v * (1.0 - 0.06 / L), 1)); return h.is_empty() or h.position.distance_to(point()) < 0.24 or is_ancestor_of(h.collider)

@@ -8,12 +8,14 @@ def prof(y):   # roof height and belt along the length
     if y < -1.75: t = (y + 2.45) / .7; return .98 + .12 * t
     if y < -1.05: t = (y + 1.75) / .7; return 1.10 + .88 * math.sin(t * pi / 2)
     return 2.0
-ys = [-2.45, -2.40, -2.1, -1.75, -1.6, -1.45, -1.3, -1.15, -1.05, -.6, 0, .8, 1.6, 2.3, 2.42]
-def hw(y): return .93 - (.10 if y < -2.42 else .05 if y < -2.3 else 0) - (.05 if y > 2.4 else 0)
+ys = [-2.45, -2.43, -2.38, -2.25, -2.1, -1.92, -1.75, -1.6, -1.45, -1.3, -1.15, -1.05, -.6, 0, .8, 1.6, 2.1, 2.3, 2.38, 2.42]
+def hw(y): return .93 - (.14 if y < -2.44 else .09 if y < -2.42 else .05 if y < -2.3 else .02 if y < -2.2 else 0) - (.05 if y > 2.4 else .02 if y > 2.35 else 0)
 bm = bmesh.new(); R = []
 for y in ys:
     h = prof(y); w = hw(y); r = []
-    pts = [(-w * .97, .34), (-w, .55), (-w, .95 if h > 1 else h * .8), (-w * (.985 if h > 1.3 else .97), min(1.12, h - .06)), (-w * (.86 if h > 1.3 else .9), max(h - .10, .9)), (-w * (.70 if h > 1.3 else .8), h)]
+    tall = min(max((h - 1.15) / .8, 0), 1); belt = min(1.12, h - .05); top = lambda a, b_: a + (b_ - a) * tall
+    pts = [(-w * .90, .30), (-w * .975, .38), (-w, .52), (-w * 1.004, .72), (-w * .992, .80), (-w * .990, min(.86, h - .10)), (-w * .985, max(belt - .04, .87)), (-w * .970, belt)]
+    pts += [(-w * top(.95, .930), belt + (h - belt) * .35), (-w * top(.92, .885), belt + (h - belt) * .66), (-w * top(.88, .845), belt + (h - belt) * .84), (-w * top(.80, .775), belt + (h - belt) * .94), (-w * top(.62, .60), h - .012 * tall), (-w * .30, h + .012 * tall)]
     pts += [(-x, z) for x, z in reversed(pts)]
     R.append([bm.verts.new((x, y, z)) for x, z in pts])
 for A, B in zip(R, R[1:]):
@@ -38,6 +40,14 @@ p.box((0, -2.47, .50), (1.80, .12, .20), "plastic_black", .04); p.box((0, 2.47, 
 for i in range(4): p.box((0, -2.47, .74 + i * .04), (.96, .012, .012), "steel", .002)
 p.box((0, 2.435, 1.15), (.012, .02, 1.5), "plastic_black", 0); p.box((.10, 2.45, 1.0), (.05, .03, .14), "plastic_black", .008)
 for s in (-1, 1): panel([(s * .10, 2.44, 1.30), (s * .70, 2.44, 1.30), (s * .66, 2.44, 1.78), (s * .10, 2.44, 1.78)][::-s], gl, (0, .012, 0))
+for s in (-1, 1):      # roof rack, wipers, door skins, mud flaps
+    p.cyl((s * .66, -.55, 2.10), (s * .66, 2.25, 2.10), .016, "iron", 10); p.box((s * .945, .18, 1.02), (.012, .012, 1.30), "plastic_black", 0); p.box((s * .950, .30, 1.02), (.02, .13, .03), "plastic_black", .006); p.box((s * .80, 1.90, .22), (.24, .012, .24), "rubber", 0)
+    p.tube([(s * .10, -1.74, 1.13), (s * .40, -1.60, 1.33)], .007, "plastic_black", 6); p.box((s * .93, .85, 1.42), (.010, .70, .012), "plastic_black", 0)
+for y in (-.45, .4, 1.3, 2.15):
+    p.cyl((-.66, y, 2.10), (.66, y, 2.10), .014, "iron", 10); [p.cyl((s * .62, y, 1.97), (s * .62, y, 2.10), .012, "iron", 8) for s in (-1, 1)]
+for k in range(12): p.cyl((-.42, -.35 + k * .23, 2.135), (-.10, -.35 + k * .23, 2.135), .011, "steel", 8)      # a ladder strapped to it
+for x in (-.43, -.09): p.box((x, .90, 2.135), (.028, 2.7, .06), "steel", .004)
+p.lathe([(.17, -.055), (.30, -.06), (.32, 0), (.30, .06), (.17, .055)], "rubber", (.32, 1.5, 2.17), 26)
 p.box((0, 2.45, .70), (.32, .012, .16), "plastic_white", .003); p.done()
 # ---- garage
 p = P("workbench"); p.box((0, 0, .88), (2.2, .68, .07), "wood_worn", .006); p.box((0, .33, 1.02), (2.2, .03, .22), "wood_worn", .004)

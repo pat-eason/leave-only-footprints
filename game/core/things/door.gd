@@ -20,6 +20,7 @@ func build(wd: Node, o: Dictionary) -> Door:
 	else: target = a; pivot.rotation.y = -a
 	return self
 func point() -> Vector3: return pivot.global_transform * Vector3(w - 0.08, 0.96, 0.0) if pivot else global_position
+func lit_nodes() -> Array: return [kit] + (pad.find_children("*", "MeshInstance3D", true, false) if pad and pad.visible else [])
 func open_side(p: Node3D) -> float: return signf(to_local(p.global_position).z)     # +1 = on the +z side
 func locked() -> bool: return lock != "" and not st().get("unlocked", false)
 func _bolt_side(p: Node3D) -> bool: return open_side(p) == float(def.get("bolt_side", 1))

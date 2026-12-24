@@ -10,22 +10,61 @@ var box: PanelContainer
 var pl: Player
 var status: Label
 var closing := false
-func setup(k: String, i: int, s: Session) -> void: kind = k; pid = i; ses = s; pl = s.players.get(i)
+const INK := Color(0.13, 0.11, 0.10)
+const RED := Color(0.66, 0.13, 0.09)
+signal closed
+## hand-drawn pencil marks instead of boxes
+class Pencil extends StyleBox:
+	var col := RED
+	var style := 0      # 0 underline with a tick, 1 faint underline, 2 a drawn box
+	func _init(s := 0, c := RED) -> void: style = s; col = c; content_margin_left = 26; content_margin_right = 14; content_margin_top = 5; content_margin_bottom = 6
+	func _line(ci: RID, a: Vector2, b: Vector2, w: float, k: float) -> void:
+		var pts := PackedVector2Array(); var n := maxi(3, int(a.distance_to(b) / 26.0)); var nr := (b - a).normalized().orthogonal()
+		for i in n + 1: var t := i / float(n); pts.append(a.lerp(b, t) + nr * (sin(t * 9.0 + k) * 1.1 + sin(t * 23.0 + k * 2.0) * 0.6))
+		RenderingServer.canvas_item_add_polyline(ci, pts, PackedColorArray([col]), w, true)
+	func _draw(ci: RID, r: Rect2) -> void:
+		var k := r.position.y * 0.37 + r.size.x * 0.01; var y := r.end.y - 3.0
+		if style == 2: _line(ci, r.position + Vector2(1, 2), Vector2(r.end.x - 2, r.position.y + 1), 1.6, k); _line(ci, Vector2(r.end.x - 1, r.position.y), r.end - Vector2(2, 1), 1.6, k + 1.0); _line(ci, r.end - Vector2(0, 2), Vector2(r.position.x + 1, r.end.y - 1), 1.6, k + 2.0); _line(ci, Vector2(r.position.x + 1, r.end.y), r.position + Vector2(2, 0), 1.6, k + 3.0); return
+		_line(ci, Vector2(r.position.x + 22.0, y), Vector2(r.end.x - 8.0, y), 2.6 if style == 0 else 1.3, k)
+		if style == 0: var c := Vector2(r.position.x + 12.0, r.position.y + r.size.y * 0.5); _line(ci, c + Vector2(-6, -6), c + Vector2(3, 0), 2.8, k); _line(ci, c + Vector2(3, 0), c + Vector2(-6, 6), 2.8, k + 1.0)
+func setup(k: String, i: int, s: Session) -> void: kind = k; pid = i; ses = s; pl = s.players.get(i) if s else null
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); Game.block(pid, true); process_mode = PROCESS_MODE_ALWAYS; theme = make_theme(); _build(); Net.roster_changed.connect(_net); Net.failed.connect(_say)
-static func make_theme() -> Theme:
-	var t := Theme.new(); t.default_font_size = 18; var mk := func(bg: Color, bd: Color, w := 1) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = bg; s.border_color = bd; s.set_border_width_all(w); s.set_corner_radius_all(3); s.content_margin_left = 16; s.content_margin_right = 16; s.content_margin_top = 8; s.content_margin_bottom = 8; return s
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); Game.block(pid, true); process_mode = PROCESS_MODE_ALWAYS; theme = make_theme(); if pl: pl.set_focus(null)
+	Sfx.ui("paper", -12.0); _build(); Net.roster_changed.connect(_net); Net.failed.connect(_say)
+static func make_theme(dark := false) -> Theme:
+	var t := Theme.new(); var ink := CREAM if dark else INK; var red := Color(0.95, 0.66, 0.30) if dark else RED; t.default_font = Paper.font("type"); t.default_font_size = 17
 	for c in ["Button", "OptionButton"]:
-		t.set_stylebox("normal", c, mk.call(Color(0.10, 0.095, 0.085, 0.85), Color(CREAM, 0.16))); t.set_stylebox("hover", c, mk.call(Color(0.19, 0.175, 0.15, 0.95), Color(CREAM, 0.5))); t.set_stylebox("pressed", c, mk.call(Color(0.28, 0.24, 0.17), CREAM)); t.set_stylebox("focus", c, mk.call(Color(0, 0, 0, 0), Color(0.95, 0.78, 0.42), 2)); t.set_stylebox("disabled", c, mk.call(Color(0.07, 0.07, 0.065, 0.7), Color(CREAM, 0.07)))
-		t.set_color("font_color", c, Color(CREAM, 0.88)); t.set_color("font_hover_color", c, CREAM); t.set_color("font_focus_color", c, CREAM); t.set_color("font_disabled_color", c, Color(CREAM, 0.3))
-	t.set_color("font_color", "Label", CREAM); t.set_stylebox("panel", "PanelContainer", mk.call(Color(0.035, 0.034, 0.030, 0.93), Color(CREAM, 0.10))); t.set_stylebox("normal", "LineEdit", mk.call(Color(0.07, 0.07, 0.065), Color(CREAM, 0.3))); t.set_stylebox("focus", "LineEdit", mk.call(Color(0, 0, 0, 0), Color(0.95, 0.78, 0.42), 2)); t.set_color("font_color", "LineEdit", CREAM); return t
+		var e := StyleBoxEmpty.new(); e.content_margin_left = 26; e.content_margin_right = 14; e.content_margin_top = 5; e.content_margin_bottom = 6
+		t.set_stylebox("normal", c, e); t.set_stylebox("disabled", c, e); t.set_stylebox("hover", c, Pencil.new(1, Color(ink, 0.6))); t.set_stylebox("pressed", c, Pencil.new(1, red)); t.set_stylebox("focus", c, Pencil.new(0, red)); t.set_font("font", c, Paper.font("hand")); t.set_font_size("font_size", c, 25)
+		t.set_color("font_color", c, Color(ink, 0.90)); t.set_color("font_hover_color", c, ink); t.set_color("font_focus_color", c, ink); t.set_color("font_pressed_color", c, red); t.set_color("font_hover_pressed_color", c, red); t.set_color("font_disabled_color", c, Color(ink, 0.38))
+	t.set_color("font_color", "Label", ink); t.set_stylebox("panel", "PanelContainer", StyleBoxEmpty.new()); t.set_stylebox("normal", "LineEdit", Pencil.new(2, Color(ink, 0.55))); t.set_stylebox("focus", "LineEdit", Pencil.new(2, red)); t.set_color("font_color", "LineEdit", ink); t.set_color("font_placeholder_color", "LineEdit", Color(ink, 0.45)); t.set_color("caret_color", "LineEdit", red)
+	var ln := StyleBoxFlat.new(); ln.bg_color = Color(ink, 0.45); ln.content_margin_top = 1; ln.content_margin_bottom = 1; t.set_stylebox("slider", "HSlider", ln); var fl := StyleBoxFlat.new(); fl.bg_color = red; fl.content_margin_top = 1; fl.content_margin_bottom = 1; t.set_stylebox("grabber_area", "HSlider", fl); t.set_stylebox("grabber_area_highlight", "HSlider", fl)
+	for q in [["grabber", ink], ["grabber_highlight", red]]:
+		var im := Image.create(20, 20, false, Image.FORMAT_RGBA8); for y in 20: for x in 20: var d := Vector2(x - 9.5, y - 9.5).length(); im.set_pixel(x, y, Color(q[1], clampf(8.5 - d, 0.0, 1.0)))
+		t.set_icon(q[0], "HSlider", ImageTexture.create_from_image(im))
+	t.set_stylebox("focus", "HSlider", Pencil.new(1, red)); var tr := StyleBoxFlat.new(); tr.bg_color = Color(ink, 0.08); tr.content_margin_left = 3; tr.content_margin_right = 3; t.set_stylebox("scroll", "VScrollBar", tr); var gb := StyleBoxFlat.new(); gb.bg_color = Color(ink, 0.35); gb.set_corner_radius_all(3)
+	for q in ["grabber", "grabber_highlight", "grabber_pressed"]: t.set_stylebox(q, "VScrollBar", gb)
+	return t
+## a piece of paper (or cork) that fills its parent, with a soft shadow under it
+static func sheet_bg(k: int, seed_: float, rule := 0.0) -> Control:
+	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; var sh := Panel.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0); sb.shadow_color = Color(0, 0, 0, 0.55); sb.shadow_size = 26; sb.shadow_offset = Vector2(5, 9); sb.draw_center = false; sh.add_theme_stylebox_override("panel", sb); sh.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6); sh.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(sh)
+	var r := ColorRect.new(); r.set_anchors_and_offsets_preset(PRESET_FULL_RECT); r.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/paper_ui.gdshader"); m.set_shader_parameter("kind", k); m.set_shader_parameter("seed", seed_); m.set_shader_parameter("lines", rule); r.material = m; r.resized.connect(func(): m.set_shader_parameter("px", r.size)); c.add_child(r); return c
+## a card pinned to whatever is behind it, a little crooked
+func card(into: Node, tilt: float, share := 1.0) -> VBoxContainer:
+	var w := Control.new(); w.size_flags_horizontal = SIZE_EXPAND_FILL; w.size_flags_vertical = SIZE_EXPAND_FILL; w.size_flags_stretch_ratio = share; into.add_child(w); var q := PanelContainer.new(); q.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6); w.add_child(q); q.add_child(sheet_bg(0, tilt * 7.0)); q.resized.connect(func(): q.pivot_offset = q.size * 0.5; q.rotation_degrees = tilt)
+	var mg := MarginContainer.new(); for m in [["left", 26], ["right", 24], ["top", 26], ["bottom", 20]]: mg.add_theme_constant_override("margin_" + m[0], m[1])
+	q.add_child(mg); var v := scroll(mg); var pin := Pin.new(); pin.mouse_filter = MOUSE_FILTER_IGNORE; q.add_child(pin); return v
+class Pin extends Control:
+	func _draw() -> void: var c := Vector2(size.x * 0.5, 11); draw_circle(c + Vector2(3, 5), 8.0, Color(0, 0, 0, 0.35), true, -1, true); draw_circle(c, 8.0, Color(0.55, 0.07, 0.05), true, -1, true); draw_circle(c - Vector2(2, 2.5), 3.0, Color(0.95, 0.55, 0.48, 0.8), true, -1, true)
 func _build() -> void:
 	for c in get_children(): c.queue_free()
-	var wide := kind in ["notes", "album", "corkboard"]; var side := kind in ["wardrobe", "pack"]
-	if not side: var d := ColorRect.new(); d.color = Color(0, 0, 0, 0.45); d.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(d)
-	box = PanelContainer.new(); add_child(box); var w := 1120.0 if wide else 560.0; box.anchor_left = 0.5 if not side else 0.0; box.anchor_right = box.anchor_left; box.anchor_top = 0.06; box.anchor_bottom = 0.94; box.offset_left = -w * 0.5 if not side else 50.0; box.offset_right = box.offset_left + w
-	var mg := MarginContainer.new(); for m in ["left", "right", "top", "bottom"]: mg.add_theme_constant_override("margin_" + m, 18)
-	box.add_child(mg); body = VBoxContainer.new(); body.add_theme_constant_override("separation", 9); mg.add_child(body); call("_p_" + kind); await get_tree().process_frame
+	var wide := kind in ["notes", "album", "corkboard"]; var side := kind in ["wardrobe", "pack"]; var cork := kind == "corkboard"
+	if not side: var d := ColorRect.new(); d.color = Color(0.01, 0.01, 0.012, 0.62); d.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(d)
+	box = PanelContainer.new(); add_child(box); var w := 1180.0 if wide else 600.0; var short := kind in ["pause", "home"]; box.anchor_left = 0.5 if not side else 0.0; box.anchor_right = box.anchor_left; box.anchor_top = 0.045 if not short else 0.16; box.anchor_bottom = 0.915 if not short else 0.80; box.offset_left = -w * 0.5 if not side else 46.0; box.offset_right = box.offset_left + w
+	box.add_child(sheet_bg(2 if cork else 1 if wide else 0, float(hash(kind) % 50), 31.0 if kind == "notes" else 0.0)); var mg := MarginContainer.new(); for m in [["left", 50 if cork else 78 if wide else 42], ["right", 50 if cork else 40], ["top", 44 if cork else 28], ["bottom", 44 if cork else 28]]: mg.add_theme_constant_override("margin_" + m[0], m[1])
+	box.add_child(mg); body = VBoxContainer.new(); body.add_theme_constant_override("separation", 5); mg.add_child(body); if not wide: box.pivot_offset = Vector2(w * 0.5, 300); box.rotation_degrees = -0.5 if side else 0.6
+	if side: var sd := TextureRect.new(); var g2 := GradientTexture2D.new(); var gg := Gradient.new(); gg.set_color(0, Color(0, 0, 0, 0.75)); gg.set_color(1, Color(0, 0, 0, 0)); g2.gradient = gg; g2.fill_to = Vector2(1, 0); sd.texture = g2; sd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; sd.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); sd.offset_right = 900; sd.mouse_filter = MOUSE_FILTER_IGNORE; add_child(sd); move_child(sd, 0)
+	call("_p_" + kind); var gb := GlyphBar.make([["ui_accept", "Select"], ["ui_cancel", "Back"]]); add_child(gb); gb.anchor_top = 1.0; gb.anchor_bottom = 1.0; gb.anchor_left = box.anchor_left; gb.anchor_right = box.anchor_left; gb.offset_left = box.offset_left + 12.0; gb.offset_right = box.offset_right; gb.offset_top = -56.0; gb.offset_bottom = -20.0; await get_tree().process_frame
 	if is_inside_tree(): var b := _first(body); if b: b.grab_focus()
 func _first(n: Node) -> Control:
 	for c in n.get_children():
@@ -35,19 +74,20 @@ func _first(n: Node) -> Control:
 func close() -> void:
 	if closing: return
 	closing = true; Game.block(pid, false); if pl: pl.mirror = 0.0
-	queue_free()
+	closed.emit(); queue_free()
 func go(k: String) -> void:
 	kind = k; if pl: pl.mirror = 0.0
 	_build()
 func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_TAB) or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_START, JOY_BUTTON_BACK]):
-		get_viewport().set_input_as_handled(); if kind in ["album", "settings"]: go("pause" if kind == "settings" else "notes")
+		get_viewport().set_input_as_handled(); if kind == "settings" and ses == null: close()
+		elif kind in ["album", "settings"]: go("pause" if kind == "settings" else "notes")
 		else: close()
 # ---- little builders
 func title(t: String, sub := "") -> void:
-	var l := Label.new(); l.text = t; l.add_theme_font_override("font", Paper.font("hand")); l.add_theme_font_size_override("font_size", 38); body.add_child(l)
+	var l := Label.new(); l.text = t; l.add_theme_font_override("font", Paper.font("hand")); l.add_theme_font_size_override("font_size", 44); body.add_child(l)
 	if sub: note(sub)
-func note(t: String, dim := 0.6, into: Node = null) -> Label: var l := Label.new(); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.modulate.a = dim; l.size_flags_horizontal = SIZE_EXPAND_FILL; l.add_theme_font_size_override("font_size", 16); (into if into else body).add_child(l); return l
+func note(t: String, dim := 0.78, into: Node = null) -> Label: var l := Label.new(); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.modulate.a = dim; l.size_flags_horizontal = SIZE_EXPAND_FILL; l.add_theme_font_size_override("font_size", 16); (into if into else body).add_child(l); return l
 func btn(t: String, f: Callable, into: Node = null, off := false) -> Button: var b := Button.new(); b.text = t; b.disabled = off; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.pressed.connect(func(): Sfx.ui("dial_click", -14.0); f.call()); (into if into else body).add_child(b); return b
 func row(into: Node = null) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); (into if into else body).add_child(h); return h
 func scroll(into: Node = null) -> VBoxContainer: var s := ScrollContainer.new(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.size_flags_horizontal = SIZE_EXPAND_FILL; s.follow_focus = true; s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; (into if into else body).add_child(s); var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 7); s.add_child(v); return v
@@ -64,8 +104,13 @@ func _net() -> void: if kind == "corkboard": _build()
 # ---- pages
 func _p_pause() -> void:
 	title("Paused" if not Net.online else "Taking a breather", "The place waits. Nothing in here is after you."); btn("Keep exploring", close); btn("Field notes", go.bind("notes")); btn("Settings", go.bind("settings"))
-	if ses.id != "garage": btn("Pack up and drive home", func(): ses.store(); close(); Game.prep(), null, Net.online and Net.my_pid() != 1)
+	if pl: pick("Camera", ["First person", "Over the shoulder"], int(pl.third), func(i: int) -> void: pl.set_third(i == 1))
+	if ses.id != "garage": note("Done for the day? Walk back to the van and drive home from there.", 0.6)
 	btn("Quit to title", func(): ses.store(); close(); Net.leave(); Game.menu())
+func _p_home() -> void:
+	var c := ses.core_rooms(); var n := c.filter(func(r): return World.state._map.rooms.has(r)).size(); var story = StageWorld.read_json("res://stages/%s/%s.story.json" % [ses.id, ses.id]); var ph: int = story.pois.keys().filter(func(k): return World.state._pois.has(k)).size()
+	title("Call it a day?", "The plan has %d of %d rooms. %d of %d photographs from the list." % [n, c.size(), ph, story.pois.size()]); note("Everything you opened, moved and drew will be the way you left it." if n < c.size() else "That's the whole place on paper. Nothing left here but footprints.", 0.8)
+	btn("Stay a while longer", close); btn("Drive home", func(): close(); ses.go_home())
 func _p_notes() -> void:
 	var where: String = ses.id if ses.id != "garage" else "ashby"; var story = StageWorld.read_json("res://stages/%s/%s.story.json" % [where, where]); var st: Dictionary = World.state if ses.id != "garage" else Game.save_of(where); var got: Dictionary = st.get("_pois", {}); var def := StageBuilder.load_def("res://stages/%s/%s.stage.json" % [where, where])
 	title("Field notes: " + def.name, "%s   ·   %s" % [def.place, def.year]); var core: Array = def.rooms.filter(func(r): return r.get("core", false)); var mapped: Dictionary = st.get("_map", {}).get("rooms", {}); var n := core.filter(func(r): return mapped.has(r.id)).size()
@@ -82,16 +127,17 @@ func _p_album() -> void:
 	title("Album"); btn("Back", go.bind("notes")); var v := scroll(); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); v.add_child(g); var l: Array = Game.p.photos.duplicate(); l.reverse(); if l.is_empty(): note("No photographs yet.", 0.6, v)
 	for q in l.slice(0, 80):
 		var path := "user://photos/%s.jpg" % q.f; if not FileAccess.file_exists(path): continue
-		var b := Button.new(); b.custom_minimum_size = Vector2(248, 190); var im := Image.load_from_file(path); im.resize(480, 320); b.icon = ImageTexture.create_from_image(im); b.expand_icon = true; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.text = ", ".join(q.poi).left(28) if q.poi else String(q.r).capitalize(); b.add_theme_font_size_override("font_size", 13); b.pressed.connect(_big.bind(path)); g.add_child(b)
+		var b := Button.new(); b.custom_minimum_size = Vector2(248, 190); var im := Image.load_from_file(path); im.resize(480, 320); b.icon = ImageTexture.create_from_image(im); b.expand_icon = true; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.text = ", ".join(q.poi).left(28) if q.poi else String(q.r).capitalize(); b.add_theme_font_size_override("font_size", 17); for st_ in ["normal", "hover", "pressed"]: var pr := StyleBoxFlat.new(); pr.bg_color = Color(0.87, 0.85, 0.79); pr.set_content_margin_all(9); pr.shadow_color = Color(0, 0, 0, 0.35); pr.shadow_size = 5; pr.shadow_offset = Vector2(2, 3); b.add_theme_stylebox_override(st_, pr)
+		b.pressed.connect(_big.bind(path)); g.add_child(b)
 func _big(path: String) -> void:
 	var r := TextureRect.new(); r.texture = ImageTexture.create_from_image(Image.load_from_file(path)); r.set_anchors_and_offsets_preset(PRESET_FULL_RECT); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; var b := Button.new(); b.set_anchors_and_offsets_preset(PRESET_FULL_RECT); b.add_theme_stylebox_override("normal", StyleBoxFlat.new()); (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(0, 0, 0, 0.92); add_child(b); r.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(r); b.pressed.connect(b.queue_free); b.grab_focus()
-func _p_settings() -> void: settings_into(self); btn("Back", go.bind("pause"))
+func _p_settings() -> void: settings_into(self); btn("Back", go.bind("pause") if ses else close)
 static func settings_into(b: Board) -> void:
 	b.title("Settings"); var v := b.scroll(); var tn := ["low", "medium", "high", "ultra"]; b.pick("Quality", ["Low", "Medium", "High", "Ultra"], tn.find(Settings.v.tier), func(i): Settings.set_opt("tier", tn[i]), v); b.note("Light bounce, scatter and trees change the next time a place loads.", 0.5, v)
-	for q in [["Fullscreen", "fullscreen"], ["V-sync", "vsync"], ["Start in third person", "third"], ["Centre dot", "dot"], ["Action prompts", "verbs"], ["Invert look", "invert"]]: b.pick(q[0], ["Off", "On"], int(Settings.v[q[1]]), func(i): Settings.set_opt(q[1], i == 1), v)
+	for q in [["Fullscreen", "fullscreen"], ["V-sync", "vsync"], ["Centre dot", "dot"], ["Action prompts", "verbs"], ["Invert look", "invert"]]: b.pick(q[0], ["Off", "On"], int(Settings.v[q[1]]), func(i): Settings.set_opt(q[1], i == 1), v)
 	b.pick("Split screen", ["Side by side", "Stacked"], 0 if Settings.v.split == "side" else 1, func(i): Settings.set_opt("split", ["side", "stack"][i]), v)
-	for q in [["Field of view", "fov", 60.0, 100.0], ["Mouse speed", "sens", 0.2, 3.0], ["Stick speed", "pad_sens", 0.3, 2.5], ["Head motion", "bob", 0.0, 1.0], ["Volume", "master", 0.0, 1.0], ["Ambience", "ambience", 0.0, 1.0], ["Effects", "effects", 0.0, 1.0]]: b.slide(q[0], q[2], q[3], Settings.v[q[1]], func(x): Settings.set_opt(q[1], x), v)
-	var h := b.note("", 0.6, v); var s := "Controls\n"; for a in [["Move", "WASD", "Left stick"], ["Run / zoom in", "Shift", "L3"]]: s += "%s: %s  ·  %s\n" % a
+	for q in [["Field of view", "hfov", 70.0, 110.0], ["Mouse speed", "sens", 0.2, 3.0], ["Stick speed", "pad_sens", 0.3, 2.5], ["Head motion", "bob", 0.0, 1.0], ["Volume", "master", 0.0, 1.0], ["Ambience", "ambience", 0.0, 1.0], ["Effects", "effects", 0.0, 1.0], ["Music", "music", 0.0, 1.0]]: b.slide(q[0], q[2], q[3], Settings.v[q[1]], func(x): Settings.set_opt(q[1], x), v)
+	var h := b.note("", 0.6, v); var s := "Controls\n"; for a in [["Move", "WASD", "Left stick"], ["Run", "Hold Shift", "Click L3 to start and stop"]]: s += "%s: %s  ·  %s\n" % a
 	for a in ["interact", "alt", "jump", "crouch", "crawl", "use", "raise", "pack", "emote", "headlamp", "flashlight", "camera", "map", "view", "notes", "pause"]: s += "%s: %s  ·  %s\n" % [{"alt": "Second action", "jump": "Climb / jump", "use": "Shoot / draw", "raise": "Raise camera or plan", "pack": "Pack wheel (hold)", "emote": "Emote wheel (hold)", "view": "First / third person", "notes": "Field notes"}.get(a, a.capitalize()), Settings.label(a, false), Settings.label(a, true)]
 	h.text = s
 func _p_wardrobe() -> void:
@@ -111,7 +157,7 @@ func _p_pack() -> void:
 	for g in Game.GEAR: if Game.GEAR[g].slot == "pack": _gear_row(g, v)
 	status = note("", 0.95); _weigh(); btn("Done", close)
 func _gear_row(g: String, v: Node) -> void:
-	var d: Dictionary = Game.GEAR[g]; var h := row(v); var n := Label.new(); n.custom_minimum_size.x = 26; h.add_child(n); var t := VBoxContainer.new(); t.size_flags_horizontal = SIZE_EXPAND_FILL; t.add_theme_constant_override("separation", 0); h.add_child(t); var a := Label.new(); a.text = "%s   %.2f kg" % [d.name, d.kg]; t.add_child(a); note(d.tip, 0.5, t).add_theme_font_size_override("font_size", 13)
+	var d: Dictionary = Game.GEAR[g]; var h := row(v); var n := Label.new(); n.custom_minimum_size.x = 26; h.add_child(n); var t := VBoxContainer.new(); t.size_flags_horizontal = SIZE_EXPAND_FILL; t.add_theme_constant_override("separation", 0); h.add_child(t); var a := Label.new(); a.text = "%s   %.2f kg" % [d.name, d.kg]; t.add_child(a); note(d.tip, 0.72, t).add_theme_font_size_override("font_size", 14)
 	var upd := func() -> void: n.text = str(int(Game.info(pid)["load"].pack.get(g, 0)))
 	btn("−", func(): pack(pid, g, -1, ses); upd.call(); _weigh(), h); btn("+", func(): var e := pack(pid, g, 1, ses); upd.call(); _weigh(); if e: _say(e), h); upd.call()
 ## changes one item in a player's pack; returns a complaint or ""
@@ -123,14 +169,24 @@ static func pack(pid_: int, g: String, d: int, s: Session) -> String:
 	else: l.pack[g] = n
 	Game.edit(pid_, "load", l); Sfx.ui("zip" if d > 0 else "cloth", -10.0); if s.players.has(pid_) and s.id != "garage": s.players[pid_].info["load"] = l.duplicate(true); s.players[pid_]._loaded()
 	return ""
-func _p_corkboard() -> void:
-	title("Corkboard", "Where to next, and who's coming."); var h := row(); h.size_flags_vertical = SIZE_EXPAND_FILL; var a := scroll(h); var guest := Net.online and Net.my_pid() != 1
+func _p_drive() -> void:
+	title("Where to?", "The van's packed. Whoever's coming should be in it."); var v := scroll(); _stages(v); btn("Not yet", close)
+func _stages(a: Node) -> void:
+	var guest := Net.online and Net.my_pid() != 1
 	for i in Game.STAGES.size():
-		var s: Dictionary = Game.STAGES[i]; var un: bool = Game.unlocked(i); var l := Label.new(); l.text = s.name; l.add_theme_font_override("font", Paper.font("hand")); l.add_theme_font_size_override("font_size", 27); a.add_child(l); note(s.place + "\n" + s.blurb, 0.65, a); var sv: Dictionary = Game.save_of(s.id)
+		var s: Dictionary = Game.STAGES[i]; var un: bool = Game.unlocked(i); var sv: Dictionary = Game.save_of(s.id); var h := row(a); h.add_theme_constant_override("separation", 18)
+		var ph := PanelContainer.new(); var wb := StyleBoxFlat.new(); wb.bg_color = Color(0.86, 0.84, 0.78); wb.set_content_margin_all(8); wb.content_margin_bottom = 26; wb.shadow_color = Color(0, 0, 0, 0.35); wb.shadow_size = 5; wb.shadow_offset = Vector2(2, 3); ph.add_theme_stylebox_override("panel", wb); ph.size_flags_vertical = SIZE_SHRINK_BEGIN; h.add_child(ph)
+		var tr := TextureRect.new(); tr.custom_minimum_size = Vector2(168, 126); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; tr.texture = load("res://assets/generated/pin_1.png") if s.playable else null; ph.add_child(tr)
+		if not s.playable: var qm := Label.new(); qm.text = "?"; qm.add_theme_font_override("font", Paper.font("hand")); qm.add_theme_font_size_override("font_size", 72); qm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; qm.modulate.a = 0.5; ph.add_child(qm)
+		var v := VBoxContainer.new(); v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v); var l := Label.new(); l.text = s.name; l.add_theme_font_override("font", Paper.font("hand")); l.add_theme_font_size_override("font_size", 31); v.add_child(l); note(s.place, 0.85, v); note(s.blurb, 0.70, v)
 		var t := "Drive out" if s.playable and un else "Not scouted yet" if un else "Finish the plan of the place before this one"; if s.playable and sv.get("_map", {}).get("rooms", {}).size() > 0: t = "Go back (%d rooms drawn)" % sv._map.rooms.size()
-		btn(t if not guest else "Your partner drives", func(): close(); Game.depart(s.id), a, not (s.playable and un) or guest)
+		if s.playable and un: btn(t if not guest else "Your partner drives", func(): close(); Game.depart(s.id), a, guest)
+		else: note(t, 0.6, v)
 		if s.playable and not sv.is_empty() and not guest: btn("Start this place over", func(): _confirm(s.id), a)
-	var b := scroll(h); var tl := Label.new(); tl.text = "Who's coming"; tl.add_theme_font_override("font", Paper.font("hand")); tl.add_theme_font_size_override("font_size", 27); b.add_child(tl); var names := []; for q in Net.roster: names.append(String(Net.roster[q].get("name", "?")))
+		var sp := Control.new(); sp.custom_minimum_size.y = 10; a.add_child(sp)
+func _p_corkboard() -> void:
+	var h := row(); h.size_flags_vertical = SIZE_EXPAND_FILL; h.add_theme_constant_override("separation", 26); var a := card(h, -0.9, 1.25); var hd := Label.new(); hd.text = "Where next"; hd.add_theme_font_override("font", Paper.font("hand")); hd.add_theme_font_size_override("font_size", 40); a.add_child(hd); _stages(a)
+	var b := card(h, 1.1); var tl := Label.new(); tl.text = "Who's coming"; tl.add_theme_font_override("font", Paper.font("hand")); tl.add_theme_font_size_override("font_size", 40); b.add_child(tl); var names := []; for q in Net.roster: names.append(String(Net.roster[q].get("name", "?")))
 	note("Here now: " + ", ".join(names), 0.9, b)
 	if Net.online:
 		if Net.my_pid() == 1: note("Your address on this network: %s\nOver the internet: %s" % [", ".join(_ips()), {"": "not opened", "?": "the router said no; forward UDP %d by hand" % Net.PORT}.get(Net.public_ip, "%s:%d" % [Net.public_ip, Net.PORT])], 0.8, b); btn("Ask the router to open a port", Net.map_port, b)
@@ -139,7 +195,7 @@ func _p_corkboard() -> void:
 		btn("Someone's on the couch with me" if Net.roster.size() < 2 else "Just me after all", func(): close(); (Net.couch() if Net.roster.size() < 2 else Net.solo()); Game.prep(), b); btn("Host for a friend online", func(): Net.host(), b); var e := LineEdit.new(); e.placeholder_text = "Friend's address, e.g. 192.168.1.20"; b.add_child(e); btn("Join them", func(): Net.browse(false); _say("Knocking..."); Net.join(e.text.strip_edges()) if e.text.strip_edges() else _say("Type an address first."), b)
 		Net.browse(true); if not Net.lan_found.is_connected(_lan): Net.lan_found.connect(_lan)
 		lan_box = VBoxContainer.new(); b.add_child(lan_box)
-	status = note("", 0.9); btn("Step back", func(): Net.browse(false); close())
+	status = note("", 0.95, b); btn("Step back", func(): Net.browse(false); close(), b)
 var lan_box: VBoxContainer
 func _lan(l: Array) -> void:
 	if not is_instance_valid(lan_box): return

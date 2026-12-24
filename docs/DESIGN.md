@@ -29,11 +29,17 @@ From other games: Firewatch for a map as a thing in your hands; Dead Space for p
 
 **Weight.** You weigh 75 kg plus everything you carry. Weight drains stamina, slows you, and counts against floors. Each rotten bay has a limit. Every footstep tests it: running counts your load 1.6 times, crouching 0.6, crawling 0.45, and the joists near the edge hold more. Simply being on it counts too, at full weight, or 0.72 if you're flat on your stomach, and two people on one bay add together. Damage builds up, with creaks first, until it goes.
 
-**Body.** No meters. Breathing, sway, slumping, a limp and a heartbeat say how you are. Being knocked out never ends a session: a partner can help you up, or you wake at the car.
+**Body.** No meters. Breathing, sway, slumping and a limp say how you are. As stamina runs out colour drains away and a black vignette closes in, both easing off as you recover. As health falls the edges redden and a heartbeat gets louder. Being knocked out never ends a session: a partner can help you up, or you wake at the car.
 
 **Map.** One of you draws it, by standing in a room and sketching. You can write on it and pin photographs to it. It is saved, shared, and is how you finish a place: **drawing every core room unlocks the next location.**
 
 **Photographs.** 28 subjects, listed as hints in the field notes and never shown while exploring. For completionists only.
+
+**Light.** Daylight comes in at the windows and nowhere else. In the dark you stumble, and can't draw or photograph, so a lamp is worth its weight.
+
+**Hands on things.** Anything you can use gets an outline and a button prompt beside it when you are near and roughly facing it. Lifting something brings it into your hands and the camera in with it. In third person the camera sits close behind the right shoulder, and the left trigger tightens it on whatever you hold.
+
+**Leaving.** You go home by walking back to the van.
 
 **Teamwork, and going alone.** Nothing needs two people if you pack for it, but gear is heavy.
 
@@ -44,7 +50,7 @@ From other games: Firewatch for a map as a thing in your hands; Dead Space for p
 | Chalk in the cellar | One shines a light down through the hall grate | An LED panel left on the grate |
 | Dumbwaiter | One rides, one hauls | Haul yourself, if your gear is 6.5 kg or less |
 
-`tools/stage_check.py ashby` confirms this: with no gear at all, one person reaches 32 of 35 rooms.
+`tools/stage_check.py ashby` confirms this: with no gear at all, one person reaches 34 of 37 rooms.
 
 ## The Ashby House
 
@@ -56,18 +62,24 @@ None of this is told to you outright. The grave has never sunk. The maid sets fi
 
 **The way through:** back door → library key (Ruth's nightstand) → strongroom key (library desk) · crank handle (pantry) → drain the cellar → strongroom, chalk date · dumbwaiter → unbolt the service stair → jewellery box → Thomas's room · attic hatch → panel → crawlspace → hidden room · padlock 0914 → tower lamp → the letter.
 
+## Where the house comes from
+
+The layout follows published 1880s plans, mainly Designs 305 and 306 in *Shoppell's Modern Houses* (1887): a stair hall in the middle, parlor and library at the front, dining room beside the pantry, and a service wing at the back with its own stair. Sources are in `CREDITS.md`.
+
 ## Performance
 
 Median frame time in five heavy spots, one player, M1 Pro, 1920×1080 output. Every tier except Ultra draws fewer pixels than that and upscales, so these are not native-1080p figures:
 
 | Tier | Render scale | Frame | About |
 |---|---|---|---|
-| Low | 60% | 8–9 ms | 115–130 fps |
-| Medium | 67% | 12–19 ms | 54–80 fps |
-| High | 77% | 15–22 ms | 46–65 fps |
-| Ultra | 100% | 20–28 ms | 36–51 fps |
+| Low | 60% | 9–10 ms | 99–116 fps |
+| Medium | 59% | 15–20 ms | 51–68 fps |
+| High | 77% | 22–29 ms | 34–45 fps |
+| Ultra | 100% | 32–71 ms | 14–31 fps |
 
-Split screen on High ran at about 50 fps (18.5–21 ms). The slowest 5% of frames in the foyer and kitchen took 24–26 ms on High, so expect dips below 60 there.
+The slowest 5% of frames in the foyer and kitchen took 26–28 ms on Medium and 38–40 ms on High. Split screen has not been measured since the lighting and foliage were rebuilt. An earlier version of this table was measured in a 1600×900 window by mistake, so the two can't be compared.
+
+Ultra lights each window with a true rectangular light. The other tiers use a soft spot light instead, which is far cheaper.
 
 Low turns off bounce light, volumetric fog and most scatter, and is the starting point for Switch 2.
 
@@ -76,5 +88,6 @@ Low turns off bounce light, volumetric fog and most scatter, and is the starting
 - **Harrow Woolen Mill**, the second location, is a locked entry on the corkboard.
 - Internet play is by address. Console and Steam versions need their own invites; `core/net.gd` keeps the connection in one place for that.
 - Handwriting uses fonts installed on the computer, so it looks different on Windows. Ship an open-licence font.
-- Characters use stock motion with IK on top. Climbing and dumbwaiter motion would benefit most from custom animation.
+- Characters use stock motion with IK on top, and still look it. Climbing and dumbwaiter motion would benefit most from custom animation.
+- Faces, hands and hair are the weakest models.
 - Never tested with real people, on Windows, or over a real internet connection.

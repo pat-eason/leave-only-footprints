@@ -2,6 +2,8 @@ class_name Rig
 extends Node3D
 ## The explorer's body: outfit, animation tree, IK and worn gear. Used for every player, first and third person alike.
 const LOCO := {"Idle": 1, "Walk": 1, "Jog_Fwd": 1, "Sprint": 1, "Crouch_Idle": 1, "Crouch_Fwd": 1, "Crawl": 1, "Crawl_Idle": 1, "Climb": 1, "Clamber": 0, "Jump": 1, "Jump_Land": 0, "Sitting_Idle": 1, "Push": 1, "Fixing_Kneeling": 1, "Death01": 0, "Dance": 1}
+## metres per second each clip was made to move at, so feet do not slide
+const PACE := {"walk": 1.36, "jog": 3.6, "crouch": 0.90, "crawl": 0.46}
 const EMOTES := ["Wave", "Point", "Beckon", "Stop", "ThumbsUp", "Shush", "Shrug", "Clap", "Dance"]
 const UPPER := ["Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
 const HAIR := [Color(0.10, 0.08, 0.07), Color(0.30, 0.19, 0.12), Color(0.62, 0.45, 0.26), Color(0.55, 0.22, 0.10), Color(0.55, 0.54, 0.52)]
@@ -70,7 +72,7 @@ func clip(n: String, speed := 1.0) -> void:
 	if n != cur and LOCO.has(n): cur = n; tree.set("parameters/loco/transition_request", n)
 	tree.set("parameters/speed/scale", speed)
 func emote(n: String) -> void:
-	(bt.get_node("e") as AnimationNodeAnimation).animation = "Emote_" + n; tree.set("parameters/emote/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	(bt.get_node("e") as AnimationNodeAnimation).animation = "Emote_" + n if ap.has_animation("Emote_" + n) else n; tree.set("parameters/emote/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 func emoting() -> bool: return tree != null and tree.get("parameters/emote/active")
 func stop_emote() -> void: tree.set("parameters/emote/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 func bone(b: String) -> BoneAttachment3D:
@@ -83,7 +85,7 @@ func _pin(b: String, n: Node3D, at: Vector3, rot := Vector3.ZERO, sc := 1.0) -> 
 func wear(l: Dictionary) -> void:
 	for w in worn: if is_instance_valid(w): w.queue_free()
 	worn.clear(); var hr := sk.get_bone_global_rest(sk.find_bone("Head")).origin; var pk := Kit.inst("backpack"); var full := clampf(Game.pack_bulk(l) / Game.PACK_ROOM, 0.0, 1.0); var sp := sk.get_bone_global_rest(sk.find_bone("Spine2")).origin
-	_pin("Spine2", pk, Vector3(0, sp.y + 0.10, sp.z - 0.135), Vector3(0, 180, 0)); pk.scale *= Vector3(1, 1, lerpf(0.72, 1.0, full))
+	_pin("Spine2", pk, Vector3(0, sp.y + 0.10, sp.z - 0.105), Vector3.ZERO); pk.scale *= Vector3(1, 1, lerpf(0.72, 1.0, full))
 	var add := func(id: String, off: Vector3, s := 1.0) -> void: var n := Kit.inst(Game.GEAR[id].model); _pin("Head", n, hr + off, Vector3.ZERO, s); for m in ([n] if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)): m.layers = own_layer
 	if l.get("hat", "") != "": add.call(l.hat, Vector3(0, 0.125, 0.02), 1.0)
 	if l.get("lamp", "") != "": add.call(l.lamp, Vector3(0, 0.150, 0.025), 1.02)

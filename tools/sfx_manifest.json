@@ -166,5 +166,9 @@
  "amb_garage": {
   "session": "P52f8fLeqt4IcbnJcCUQ",
   "loop": true
+ },
+ "van_start": {
+  "session": "IyC4ttdWunHkqfmhoQ00",
+  "prompt": "an old van door shuts, the starter cranks, the engine catches"
  }
 }

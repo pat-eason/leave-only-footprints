@@ -16,6 +16,7 @@ uniform float damp : hint_range(0.0, 1.0) = 0.4;
 uniform float top_rough = 0.85;
 uniform vec2 seed = vec2(0.0);
 uniform float is_ceiling = 0.0;
+uniform float fade : hint_range(0.0, 1.0) = 0.4;   // a century of light: colour goes, value stays
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float field(vec2 uv, float hf) {
@@ -35,6 +36,7 @@ void fragment() {
 	float lath = smoothstep(tl - w, tl + w, f);
 	vec3 tn = texture(top_n, uv * top_scale).rgb; vec3 un = texture(under_n, uv * under_scale).rgb;
 	vec3 top = texture(top_d, uv * top_scale).rgb * tint;
+	float tl0 = dot(top, vec3(0.3, 0.55, 0.15)); top = mix(top, vec3(tl0 * 1.12, tl0 * 1.08, tl0) + 0.02, fade * mix(0.75, 1.25, texture(masks, uv * 0.21 + seed).b));
 	vec3 und = texture(under_d, uv * under_scale).rgb * under_tint;
 	vec4 m2 = texture(masks, uv * vec2(0.55, 0.07) + seed * 1.7);
 	vec4 m3 = texture(masks, uv * 0.31 + seed * 2.3);

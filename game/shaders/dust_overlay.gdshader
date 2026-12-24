@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_back;
 // Settled dust / plaster powder on every upward face. Used as GeometryInstance3D.material_overlay.
 uniform sampler2D masks : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform float amount : hint_range(0.0, 1.0) = 0.6;

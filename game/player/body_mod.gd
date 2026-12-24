@@ -13,6 +13,7 @@ var ground := 0.0           # y of the body origin
 var hand := [{"w": 0.0, "to": 0.0, "x": Transform3D(), "rate": 8.0}, {"w": 0.0, "to": 0.0, "x": Transform3D(), "rate": 8.0}]     # 0 left, 1 right; x = wrist, y fingers, z palm
 var curl := [0.0, 0.0]
 var palm := [Vector3.ZERO, Vector3.ZERO]
+var short := [0.0, 0.0]          # how far each hand falls short of where it was sent
 var ids := {}
 var hip := 0.0
 var fo := [0.0, 0.0]
@@ -55,7 +56,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	for i in 2:
 		var h: Dictionary = hand[i]; h.w = move_toward(h.w, h.to, dt * h.rate); var w := smoothstep(0.0, 1.0, float(h.w)); if w < 0.001: continue
 		var sd: String = ["Left", "Right"][i]; var x: Transform3D = inv * h.x; var hb: int = ids[sd + "Hand"]; var pole := Vector3(-0.55 if i == 1 else 0.55, -1.0, -0.35)
-		_two(s, ids[sd + "Arm"], ids[sd + "ForeArm"], hb, x.origin, pole, w)
+		_two(s, ids[sd + "Arm"], ids[sd + "ForeArm"], hb, x.origin, pole, w); short[i] = s.get_bone_global_pose(hb).origin.distance_to(x.origin)
 		var g := s.get_bone_global_pose(hb); var pl: Vector3 = palm[i]; var loc := Basis(Vector3.UP.cross(pl), Vector3.UP, pl); var want_b := x.basis.orthonormalized() * loc.inverse(); s.set_bone_global_pose(hb, Transform3D(Basis(g.basis.get_rotation_quaternion().slerp(want_b.get_rotation_quaternion(), w)), g.origin))
 		if curl[i] > 0.01:
 			for q in ids[sd + "f"]: s.set_bone_pose_rotation(q[0], s.get_bone_pose_rotation(q[0]).slerp(q[3] * Quaternion(q[1], float(curl[i]) * q[2]), w))

@@ -26,6 +26,8 @@ func verb(p: Player) -> String:
 		var by := int(st().get("by", 0)); if by and by != p.pid: return "Step up"
 		if Net.roster.size() > 1 and not by: return "Give a boost"
 	return "Look up" if def.has("look") else ""
+func holds(p: Player) -> bool: return verb(p) == "Give a boost"
+func busy_text(_p: Player) -> String: return "Hold steady"
 func alt_verb(p: Player) -> String: return "Take it down" if kind in ["scope_ladder", "ladder_wood", "rope"] and p.carry == "" and p.mode == Player.M.WALK else ""
 func alt(p: Player) -> void:
 	if kind == "ladder_wood": World.act("ladder_wood", "lift", {}, p.pid)

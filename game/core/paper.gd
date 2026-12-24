@@ -21,7 +21,7 @@ static func texture(d: Dictionary, apply: Callable) -> void:
 	if not d.get("clear", false):
 		var bg := ColorRect.new(); bg.color = Color(pc[0], pc[1], pc[2]); bg.size = Vector2(W, H); vp.add_child(bg); var st := TextureRect.new(); st.texture = Mats.tex("yellow_plaster", "diff"); st.size = Vector2(W, H) * 1.6; st.position = Vector2(-hash(key) % 200, -hash(key) % 260); st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; st.modulate = Color(0.75, 0.68, 0.52, 0.30); vp.add_child(st)
 	var style: String = d.get("style", "hand"); var ink: Color = INK.get(style, Color.BLACK); if d.has("ink"): ink = Color(d.ink[0], d.ink[1], d.ink[2])
-	var m := 52; var y := float(m)
+	var m := int(d.get("margin", 52)); var y := float(m)
 	if d.has("title"):
 		var t := Label.new(); t.text = d.title; t.add_theme_font_override("font", font(d.get("title_style", style))); t.add_theme_font_size_override("font_size", int(d.get("title_size", 46))); t.add_theme_color_override("font_color", ink); t.position = Vector2(m, y); t.size.x = W - m * 2; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.autowrap_mode = TextServer.AUTOWRAP_WORD; vp.add_child(t); y += t.get_combined_minimum_size().y + 14
 	var l := Label.new(); l.text = d.get("text", ""); l.add_theme_font_override("font", font(style)); l.add_theme_font_size_override("font_size", int(d.get("size", 34))); l.add_theme_color_override("font_color", ink); l.add_theme_constant_override("line_spacing", 4); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position = Vector2(m, y); l.size = Vector2(W - m * 2, H - y - m * 0.5); if d.get("center", false): l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

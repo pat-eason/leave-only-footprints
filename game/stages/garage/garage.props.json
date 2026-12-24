@@ -1,399 +1,130 @@
 {
-"props": [
-{
-"room": "garage",
-"m": "steel_shelf", "mat": "shelf_paint",
-"at": [
-1.62,
-0.36
-]
-},
-{
-"room": "garage",
-"m": "workbench", "tint": [0.72, 0.78, 0.82],
-"at": [
-4.35,
-0.42
-]
-},
-{
-"room": "garage",
-"m": "pegboard", "tint": [0.55, 0.62, 0.68],
-"at": [
-4.35,
-0.1
-],
-"y": 1.75
-},
-{
-"room": "garage",
-"m": "work_lamp",
-"at": [
-4.35,
-0.75
-],
-"y": 2.35
-},
-{
-"room": "garage",
-"m": "work_lamp",
-"at": [
-7.6,
-3.6
-],
-"y": 2.7
-},
-{
-"room": "garage",
-"m": "work_lamp",
-"at": [
-1.6,
-3.9
-],
-"y": 2.7
-},
-{
-"room": "garage",
-"m": "van",
-"at": [
-7.7,
-4.3
-],
-"rot": 0,
-"far": true
-},
-{
-"room": "garage",
-"m": "garage_door",
-"at": [
-7.7,
-7.4
-],
-"rot": 180
-},
-{
-"room": "garage",
-"m": "locker",
-"at": [
-0.34,
-3.0
-],
-"rot": 90
-},
-{
-"room": "garage",
-"m": "corkboard", "tint": [0.72, 0.8, 0.86],
-"at": [
-7.0,
-0.1
-],
-"y": 1.6
-},
-{
-"room": "garage",
-"m": "scale",
-"at": [
-2.6,
-2.1
-]
-},
-{
-"room": "garage",
-"m": "rug",
-"at": [
-3.8,
-3.6
-],
-"rot": 90,
-"s": [
-0.9,
-1,
-0.9
-],
-"nc": true
-},
-{
-"room": "garage",
-"m": "crowbar_01",
-"at": [
-3.6,
-0.16
-],
-"y": 1.75,
-"nc": true
-},
-{
-"room": "garage",
-"m": "pipe_wrench",
-"at": [
-3.95,
-0.16
-],
-"y": 1.75,
-"nc": true
-},
-{
-"room": "garage",
-"m": "hatchet",
-"at": [
-4.3,
-0.16
-],
-"y": 1.75,
-"nc": true
-},
-{
-"room": "garage",
-"m": "bolt_cutters_01",
-"at": [
-4.7,
-0.16
-],
-"y": 1.75,
-"nc": true
-},
-{
-"room": "garage",
-"m": "garden_gloves_01",
-"at": [
-5.1,
-0.16
-],
-"y": 1.75,
-"nc": true,
-"rx": 90
-},
-{
-"room": "garage",
-"m": "metal_toolbox",
-"at": [
-5.15,
-0.42
-],
-"y": 0.24
-},
-{
-"room": "garage",
-"m": "cardboard_box_01",
-"at": [
-9.3,
-1.0
-],
-"rot": 20
-},
-{
-"room": "garage",
-"m": "cardboard_box_01",
-"at": [
-9.35,
-1.05
-],
-"y": 0.34,
-"rot": -10
-},
-{
-"room": "garage",
-"m": "wooden_ladder",
-"at": [
-9.4,
-2.6
-],
-"rot": -90
-},
-{
-"room": "garage",
-"m": "wooden_stool_01",
-"at": [
-4.9,
-1.5
-]
-},
-{
-"room": "garage",
-"t": "seat",
-"at": [
-4.9,
-1.5
-],
-"rot": 180,
-"h": 0.44
-},
-{
-"room": "garage",
-"m": "plastic_thermos",
-"at": [
-5.25,
-0.55
-],
-"y": 0.915
-},
-{
-"room": "garage",
-"m": "sofa_02",
-"at": [
-2.3,
-6.7
-],
-"rot": 180
-},
-{
-"room": "garage",
-"t": "seat",
-"at": [
-2.3,
-6.65
-],
-"rot": 180,
-"h": 0.42
-},
-{
-"room": "garage",
-"m": "wooden_crate_01",
-"at": [
-0.8,
-6.8
-],
-"rot": 10
-},
-{
-"room": "garage",
-"m": "vintage_suitcase",
-"at": [
-0.5,
-4.6
-],
-"rot": 90,
-"s": 0.5
-},
-{
-"room": "garage",
-"t": "light",
-"at": [
-4.35,
-1.1
-],
-"y": 2.1,
-"range": 6,
-"e": 1.6,
-"col": [
-1,
-0.92,
-0.78
-],
-"size": 0.3
-},
-{
-"room": "garage",
-"t": "light",
-"at": [
-6.4,
-3.6
-],
-"y": 2.45,
-"range": 8,
-"e": 1.8,
-"col": [
-1,
-0.94,
-0.82
-],
-"size": 0.3
-},
-{
-"room": "garage",
-"t": "light",
-"at": [
-1.7,
-4.0
-],
-"y": 2.45,
-"range": 6.5,
-"e": 1.8,
-"col": [
-1,
-0.92,
-0.78
-],
-"size": 0.3
-},
-{
-"room": "garage",
-"t": "station",
-"at": [
-0.6,
-3.0
-],
-"h": 1.2,
-"verb": "Open the locker",
-"station": "wardrobe"
-},
-{
-"room": "garage",
-"t": "station",
-"at": [
-7.0,
-0.15
-],
-"h": 1.6,
-"verb": "Look at the corkboard",
-"station": "corkboard"
-},
-{
-"room": "garage",
-"t": "station",
-"at": [
-6.6,
-3.4
-],
-"h": 1.1,
-"verb": "Get in the van",
-"station": "corkboard",
-"spread": 0.6
-},
-{
-"room": "garage",
-"t": "art",
-"at": [
-6.6,
-0.125
-],
-"y": 1.75,
-"rot": 0,
-"aw": 0.3,
-"ah": 0.22,
-"style": "print",
-"size": 60,
-"text": "HARROW'S END\nVermont\npop. 611"
-},
-{
-"room": "garage",
-"t": "art",
-"at": [
-7.3,
-0.125
-],
-"y": 1.8,
-"rot": 0,
-"aw": 0.24,
-"ah": 0.32,
-"style": "hand",
-"size": 40,
-"text": "The Ashby House\n\nback door is OPEN\n(it's always the\nback door)\n\ncellar floods"
-},
-{
-"room": "garage",
-"t": "art",
-"at": [
-7.1,
-0.125
-],
-"y": 1.35,
-"rot": 0,
-"aw": 0.32,
-"ah": 0.22,
-"style": "hand",
-"size": 44,
-"text": "mill next?\nneed a full plan\nof the house first"
-}
+"props":[
+{"room":"garage","m":"stud_bay","at":[1.2,0.0],"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[3.6,0.0],"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[6.0,0.0],"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[8.4,0.0],"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[0.0,1.2],"rot":90,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[0.0,3.6],"rot":90,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[1.2,7.5],"rot":180,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[3.6,7.5],"rot":180,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[10,1.2],"rot":-90,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[10,3.6],"rot":-90,"nc":true,"ov":true},
+{"room":"garage","m":"stud_bay","at":[10,6.0],"rot":-90,"nc":true,"ov":true},
+{"room":"garage","m":"steel_shelf","at":[1.62,0.36],"mat":"shelf_paint"},
+{"room":"garage","t":"art","at":[1.62,0.592],"y":1.62,"rot":0,"aw":0.62,"ah":0.055,"off":0.004,"style":"hand","margin":6,"size":39,"text":"MAP   ROPE   LADDER","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","t":"art","at":[1.62,0.592],"y":1.12,"rot":0,"aw":0.52,"ah":0.055,"off":0.004,"style":"hand","margin":6,"size":47,"text":"LIGHTS   CAMERA","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","t":"art","at":[1.62,0.592],"y":0.62,"rot":0,"aw":0.95,"ah":0.055,"off":0.004,"style":"hand","margin":6,"size":25,"text":"WEDGES   WATER   FOOD   FIRST AID","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","t":"art","at":[1.62,0.592],"y":0.12,"rot":0,"aw":0.36,"ah":0.055,"off":0.004,"style":"hand","margin":6,"size":68,"text":"NOT COMING","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","m":"cooler","at":[1.05,0.38],"rot":4,"y":0.135,"nc":true},
+{"room":"garage","m":"duffel","at":[1.62,0.36],"rot":90,"y":0.135,"nc":true},
+{"room":"garage","m":"milk_crate","at":[2.22,0.36],"rot":8,"y":0.135,"nc":true},
+{"room":"garage","m":"workbench","at":[4.35,0.42],"tint":[0.72,0.7,0.66]},
+{"room":"garage","m":"pegboard","at":[4.35,0.11],"y":1.75,"tint":[0.8,0.74,0.64]},
+{"room":"garage","m":"crowbar_01","at":[3.45,0.165],"y":1.72,"nc":true,"ov":true},
+{"room":"garage","m":"pipe_wrench","at":[3.72,0.165],"y":1.8,"nc":true,"ov":true},
+{"room":"garage","m":"hatchet","at":[4.0,0.165],"y":1.76,"nc":true,"ov":true},
+{"room":"garage","m":"cross_pein_hammer","at":[4.22,0.165],"y":1.78,"nc":true,"ov":true},
+{"room":"garage","m":"bolt_cutters_01","at":[4.5,0.165],"y":1.72,"nc":true,"ov":true},
+{"room":"garage","m":"adjustable_wrench","at":[4.76,0.165],"y":1.95,"nc":true,"ov":true},
+{"room":"garage","m":"screwdriver","at":[4.9,0.165],"y":1.95,"nc":true,"ov":true},
+{"room":"garage","m":"screwdriver","at":[4.98,0.165],"y":1.95,"nc":true,"ov":true,"s":0.85},
+{"room":"garage","m":"rusted_hacksaw","at":[3.62,0.165],"y":2.12,"nc":true,"ov":true},
+{"room":"garage","m":"cable_coil","at":[5.2,0.165],"y":1.82,"nc":true,"ov":true},
+{"room":"garage","m":"garden_gloves_01","at":[4.83,0.165],"y":1.55,"nc":true,"ov":true,"rx":90},
+{"room":"garage","t":"art","at":[3.78,0.735],"y":0.8,"rot":0,"aw":0.55,"ah":0.055,"off":0.004,"style":"hand","margin":6,"size":44,"text":"GOING IN THE PACK","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","m":"spray_cans","at":[3.55,0.16],"y":0.915,"nc":true,"ov":true},
+{"room":"garage","m":"mugs","at":[4.38,0.2],"rot":30,"y":0.915,"nc":true,"ov":true},
+{"room":"garage","m":"small_oil_can_01","at":[4.72,0.17],"rot":20,"y":0.915,"nc":true,"ov":true},
+{"room":"garage","m":"jars_row","at":[5.05,0.16],"y":0.915,"nc":true,"ov":true},
+{"room":"garage","m":"bench_vice_01","at":[5.32,0.6],"y":1.005,"nc":true,"ov":true},
+{"room":"garage","m":"metal_toolbox","at":[5.0,0.42],"y":0.24,"nc":true},
+{"room":"garage","m":"paint_cans","at":[4.35,0.4],"rot":10,"y":0.24,"nc":true},
+{"room":"garage","m":"cardboard_box_01","at":[3.7,0.42],"rot":84,"y":0.42,"nc":true},
+{"room":"garage","m":"work_lamp","at":[4.35,0.72],"y":2.5},
+{"room":"garage","m":"wooden_stool_01","at":[5.0,1.45],"rot":20},
+{"room":"garage","t":"seat","at":[5.0,1.45],"rot":180,"h":0.44},
+{"room":"garage","m":"scale","at":[2.6,2.1]},
+{"room":"garage","m":"wooden_broom","at":[2.82,0.16],"y":0.12,"nc":true},
+{"room":"garage","m":"corkboard","at":[7.0,0.11],"y":1.62,"tint":[0.92,0.86,0.78]},
+{"room":"garage","m":"metal_tool_chest","at":[6.05,0.36],"y":0.19},
+{"room":"garage","m":"metal_tool_chest","at":[6.05,0.36],"y":0.69,"nc":true,"ov":true},
+{"room":"garage","m":"camera_bag","at":[6.05,0.36],"rot":14,"y":1.0,"nc":true,"ov":true},
+{"room":"garage","t":"art","at":[7.0,0.115],"y":2.22,"rot":0,"aw":0.4,"ah":0.075,"off":0.004,"style":"hand","margin":6,"size":83,"text":"WHERE NEXT","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","t":"art","at":[6.62,0.125],"y":1.84,"rz":3,"aw":0.27,"ah":0.203,"art":"pin_1","ov":true},
+{"room":"garage","t":"art","at":[6.94,0.125],"y":1.9,"rz":-4,"aw":0.21,"ah":0.158,"art":"pin_2","ov":true},
+{"room":"garage","t":"art","at":[6.52,0.125],"y":1.5,"rz":-5,"aw":0.2,"ah":0.15,"art":"pin_3","ov":true},
+{"room":"garage","t":"art","at":[6.8,0.125],"y":1.46,"rz":4,"aw":0.2,"ah":0.15,"art":"pin_4","ov":true},
+{"room":"garage","t":"art","at":[7.52,0.125],"y":1.92,"rz":5,"aw":0.2,"ah":0.15,"art":"pin_5","ov":true},
+{"room":"garage","t":"art","at":[7.24,0.127],"y":1.76,"aw":0.22,"ah":0.3,"style":"hand","size":58,"text":"The Ashby House\n\nback door is OPEN\n(it's always the back door)\n\ncellar floods","ov":true},
+{"room":"garage","t":"art","at":[7.52,0.127],"y":1.52,"aw":0.24,"ah":0.18,"style":"print","size":84,"text":"HARROW'S END\nVermont\npop. 611","ov":true},
+{"room":"garage","t":"art","at":[7.14,0.127],"y":1.36,"aw":0.26,"ah":0.17,"style":"hand","size":82,"text":"mill next?\nfull plan of the\nhouse first","ov":true},
+{"room":"garage","t":"art","at":[6.62,0.127],"y":1.24,"aw":0.18,"ah":0.12,"style":"hand","size":110,"text":"tower lamp?? who","ov":true},
+{"room":"garage","m":"map_tubes","at":[8.35,0.42]},
+{"room":"garage","m":"tripod","at":[9.05,0.55]},
+{"room":"garage","m":"sign_yellow","at":[8.95,0.11],"y":1.95,"nc":true,"rz":45},
+{"room":"garage","t":"art","at":[8.95,0.112],"y":1.95,"aw":0.5,"ah":0.34,"clear":true,"style":"print","margin":6,"size":104,"text":"SEASONAL\nROAD","center":true,"ov":true,"alpha":0.9},
+{"room":"garage","m":"locker","at":[0.33,3.0],"rot":90},
+{"room":"garage","m":"coat_a","at":[0.16,4.05],"rot":90,"y":1.75,"nc":true,"ov":true},
+{"room":"garage","m":"coat_b","at":[0.16,4.42],"rot":90,"y":1.75,"nc":true,"ov":true},
+{"room":"garage","m":"rubber_boots","at":[0.32,4.0],"rot":100},
+{"room":"garage","m":"wooden_crate_02","at":[0.36,2.05]},
+{"room":"garage","t":"art","at":[0.575,3.0],"y":1.96,"rot":90,"aw":0.3,"ah":0.065,"off":0.004,"style":"hand","margin":6,"size":96,"text":"CLOTHES","paper":[0.8,0.7,0.47],"center":true,"ov":true},
+{"room":"garage","m":"duffel","at":[0.42,1.35],"rot":70},
+{"room":"garage","m":"rug","at":[1.95,5.75],"s":[1.0,1,0.9],"nc":true},
+{"room":"garage","m":"sofa_02","at":[0.62,5.75],"rot":90},
+{"room":"garage","t":"seat","at":[0.66,5.75],"rot":90,"h":0.42},
+{"room":"garage","m":"CoffeeTable_01","at":[1.95,5.75],"rot":90,"s":0.78},
+{"room":"garage","m":"throw_pillows_01","at":[0.55,6.35],"rot":60,"y":0.6,"nc":true,"ov":true,"s":0.8},
+{"room":"garage","m":"blanket_heap","at":[0.6,5.25],"rot":20,"y":0.42,"nc":true,"ov":true,"s":0.55},
+{"room":"garage","m":"laptop","at":[1.95,6.02],"rot":-90,"y":0.405,"nc":true,"ov":true},
+{"room":"garage","m":"pizza_box","at":[1.98,5.5],"rot":12,"y":0.405,"nc":true,"ov":true},
+{"room":"garage","m":"beer_cans","at":[2.14,5.78],"y":0.405,"nc":true,"ov":true},
+{"room":"garage","m":"mugs","at":[1.74,5.72],"y":0.405,"nc":true,"ov":true},
+{"room":"garage","m":"fridge","at":[2.75,7.12],"rot":180},
+{"room":"garage","m":"boombox","at":[2.75,7.14],"rot":172,"y":0.82,"nc":true,"ov":true},
+{"room":"garage","m":"milk_crate","at":[0.42,7.05]},
+{"room":"garage","m":"milk_crate","at":[0.42,7.05],"rot":6,"y":0.28,"nc":true,"ov":true},
+{"room":"garage","m":"desk_lamp_arm_01","at":[0.42,7.02],"rot":130,"y":0.64,"nc":true,"ov":true},
+{"room":"garage","m":"barrel_stove","at":[3.95,6.75],"rot":180},
+{"room":"garage","m":"cardboard_box_01","at":[3.35,7.12],"rot":85,"y":0.18},
+{"room":"garage","m":"folding_wooden_stool","at":[3.25,5.95],"rot":-60},
+{"room":"garage","m":"sign_green","at":[1.65,7.39],"rot":180,"y":2.15,"nc":true,"ov":true},
+{"room":"garage","t":"art","at":[1.65,7.385],"y":2.15,"rot":180,"aw":0.95,"ah":0.26,"clear":true,"style":"print","margin":8,"size":64,"ink":[0.85,0.86,0.8],"text":"HARROW'S END  4","center":true,"ov":true,"alpha":0.9},
+{"room":"garage","m":"plate_a","at":[3.0,7.39],"rot":180,"y":1.75,"nc":true,"ov":true},
+{"room":"garage","m":"plate_b","at":[3.36,7.39],"rot":180,"y":1.75,"nc":true,"ov":true,"rz":4},
+{"room":"garage","m":"wall_clock","at":[2.2,0.13],"y":2.42,"nc":true,"ov":true},
+{"room":"garage","m":"van","at":[7.7,4.05],"far":true},
+{"room":"garage","m":"door_big","at":[7.7,7.44],"rot":180},
+{"room":"garage","m":"worn_metal_rack","at":[9.62,5.55],"rot":-90},
+{"room":"garage","m":"worn_metal_rack","at":[9.62,6.55],"rot":-90},
+{"room":"garage","m":"old_tyre","at":[9.52,4.35],"y":0.1,"rx":90},
+{"room":"garage","m":"old_tyre","at":[9.5,4.33],"rot":40,"y":0.26,"rx":90,"nc":true,"ov":true},
+{"room":"garage","m":"old_tyre","at":[9.54,4.36],"rot":80,"y":0.42,"rx":90,"nc":true,"ov":true},
+{"room":"garage","m":"metal_jerrycan","at":[9.6,3.75],"rot":-80},
+{"room":"garage","m":"cord_reel","at":[9.5,3.35],"rot":-70},
+{"room":"garage","m":"ladder_sectioned_01","at":[9.78,2.55],"rot":-90},
+{"room":"garage","m":"hand_truck","at":[9.55,1.75],"rot":-100},
+{"room":"garage","m":"wooden_crate_01","at":[9.45,0.75],"rot":8},
+{"room":"garage","m":"cardboard_box_01","at":[9.42,0.72],"rot":-14,"y":0.62,"nc":true,"ov":true},
+{"room":"garage","m":"cement_bag","at":[5.6,7.0],"rot":20},
+{"room":"garage","m":"trashbag","at":[5.05,7.12]},
+{"room":"garage","m":"trashbag","at":[5.35,6.7],"rot":70,"s":0.85},
+{"room":"garage","m":"festoon","at":[3.2,3.55],"y":2.8,"nc":true,"ov":true},
+{"room":"garage","m":"festoon","at":[3.0,6.1],"rot":4,"y":2.8,"nc":true,"ov":true},
+{"room":"garage","t":"light","at":[1.7,3.6],"y":2.3,"range":7,"e":2.0,"col":[1,0.6,0.3],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[4.7,3.6],"y":2.3,"range":7,"e":2.0,"col":[1,0.6,0.3],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[2.6,6.1],"y":2.25,"range":5.5,"e":1.2,"col":[1,0.6,0.3],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[4.35,1.15],"y":2.35,"range":5,"e":2.8,"col":[0.95,0.97,1],"size":0.3,"spec":0.35},
+{"room":"garage","t":"light","at":[7.0,1.0],"y":2.45,"range":4,"e":2.0,"col":[1,0.78,0.52],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[1.62,1.35],"y":2.45,"range":4,"e":2.8,"col":[1,0.8,0.56],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[3.95,6.2],"y":0.45,"range":3.2,"e":0.8,"col":[1,0.36,0.1],"size":0.2,"spec":0.35},
+{"room":"garage","t":"light","at":[0.62,6.75],"y":1.25,"range":2.6,"e":0.7,"col":[1,0.68,0.36],"size":0.05,"spec":0.35,"shadow":false},
+{"room":"garage","t":"light","at":[2.2,6.0],"y":0.75,"range":1.6,"e":0.18,"col":[0.5,0.75,1],"size":0.0,"spec":0.35,"shadow":false},
+{"room":"garage","t":"light","at":[9.2,4.6],"y":2.6,"range":4.5,"e":1.0,"col":[1,0.6,0.3],"size":0.2,"spec":0.35},
+{"room":"garage","t":"station","at":[0.6,3.0],"h":1.2,"verb":"Change clothes","station":"wardrobe","of":"locker"},
+{"room":"garage","t":"station","at":[7.0,0.15],"h":1.6,"verb":"Plan the trip","station":"corkboard","of":"corkboard"},
+{"room":"garage","t":"station","at":[6.6,3.1],"h":1.15,"verb":"Drive out","station":"drive","spread":0.6,"of":"van","hold":0.6},
+{"room":"garage","t":"station","at":[2.75,6.95],"h":1.0,"verb":"Radio on / off","station":"radio","of":"boombox"}
 ]
 }

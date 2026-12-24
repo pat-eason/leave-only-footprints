@@ -13,6 +13,9 @@ func verb(_p: Player) -> String:
 	if amount() >= 1.0: return ""
 	if not st().get("fitted", false): return "Fit the crank handle" if World.has_key("crank_handle") else "Look at the crank box"
 	return "Turn the crank"
+func holds(_p: Player) -> bool: return bool(st().get("fitted", false)) and amount() < 1.0
+func busy_text(_p: Player) -> String: return "Keep turning, the cellar is draining"
+func progress() -> float: return amount()
 func use(p: Player) -> void:
 	if not st().get("fitted", false):
 		if World.has_key("crank_handle"): World.act(id, "fit", {}, p.pid)
@@ -20,12 +23,12 @@ func use(p: Player) -> void:
 		return
 	p.start_busy(self)
 func working(p: Player, dt: float) -> bool:
-	turn += dt * 3.4; p.exertion(dt * 4.2 * p.burden() * (0.7 if p.has("gloves") else 1.0)); var h := handle_node.global_transform * Vector3(0, 0.24, 0.12); p.grab(1, BodyMod.grip(h, -global_basis.z + Vector3.UP * 0.1, Vector3.DOWN), 0.2); p.inp.rumble(0.1, 0.0, 0.1)
+	turn += dt * 3.4; p.exertion(dt * 3.4 * p.burden() * (0.7 if p.has("gloves") else 1.0)); var h := handle_node.global_transform * Vector3(0, 0.24, 0.12); p.grab(1, BodyMod.grip(h, -global_basis.z + Vector3.UP * 0.1, Vector3.DOWN), 0.2); p.inp.rumble(0.1, 0.0, 0.1)
 	last += dt; if last > 0.25: World.act(id, "turn", {"d": last}, p.pid); last = 0.0
 	return p.stamina > 1.0 and amount() < 1.0
 func handle(a: String, args: Dictionary, _pid: int) -> Dictionary:
 	if a == "fit" and World.has_key("crank_handle"): return {"fitted": true}
-	if a == "turn" and st().get("fitted", false): return {"n": minf(amount() + clampf(float(args.d), 0, 0.5) / 26.0, 1.0)}
+	if a == "turn" and st().get("fitted", false): return {"n": minf(amount() + clampf(float(args.d), 0, 0.5) / 9.0, 1.0)}
 	return {}
 var spin := 0.0
 func apply_state(s: Dictionary, patch: Dictionary, instant: bool) -> void:

@@ -326,7 +326,7 @@ func _window(g: Geo, n: Node3D, o: Dictionary, x: Transform3D, w: float, h: floa
 			c.transform = Transform3D(x.basis * Basis.from_scale(Vector3(cwid * -sg, ch, 1.0)), x * Vector3(sg * (w * 0.5 + 0.02 - cwid * 0.42), h + 0.10, z1 + 0.10 + (0.02 if sheer else 0.0))); if sg < 0: c.rotation.z += rng.randf_range(-0.02, 0.05)
 			if o.has("curtain_tint"): var cm: StandardMaterial3D = Mats.get_mat("cloth_sheer" if sheer else "cloth_drape").duplicate(); cm.albedo_color = col_of(o.curtain_tint); cm.backlight = cm.albedo_color * 0.4; c.material_override = cm
 			c.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC if false else GeometryInstance3D.GI_MODE_DISABLED; n.add_child(c)
-	if bd < 4: windows.append({"x": x, "w": w, "h": h, "open": 1.0 - bd * 0.2, "level": o.level, "room": o._sides[0]})
+	if bd < 4: windows.append({"o": o, "x": x, "w": w, "h": h, "open": 1.0 - bd * 0.2, "level": o.level, "room": o._sides[0]})
 # ---------------------------------------------------------------- outside
 func _exterior() -> void:
 	var g := Geo.new(); var sid := Mats.get_mat(def.get("siding", "siding")); var tr := Mats.get_mat(def.get("ext_trim", "trim_green")); var ys := []
@@ -386,11 +386,21 @@ func _roofs() -> void:
 				var uv := [Vector2(us[i], vs[j]), Vector2(us[i + 1], vs[j]), Vector2(us[i + 1], vs[j + 1]), Vector2(us[i], vs[j + 1])]
 				g.quad(sh, [P.call(us[i], vs[j], .05), P.call(us[i + 1], vs[j], .05), P.call(us[i + 1], vs[j + 1], .05), P.call(us[i], vs[j + 1], .05)], N, uv); g.quad(un, [P.call(us[i], vs[j], -.04), P.call(us[i + 1], vs[j], -.04), P.call(us[i + 1], vs[j + 1], -.04), P.call(us[i], vs[j + 1], -.04)], -N, uv, [], [], false)
 			for h in cuts:   # snapped rafters across the opening
+				if h.get("clean", false): continue      # something is built there: a tower, a dormer
 				var u: float = h.u0 + 0.15
 				while u < h.u1: var a: Vector3 = P.call(u, h.v0 - .1, -.1); var b: Vector3 = P.call(u, h.v1 + .1 if rng.randf() < .55 else lerpf(h.v0, h.v1, rng.randf_range(.2, .7)), -.1); _beam(g, Mats.get_mat("wood_beam"), a, b, .05, .13); u += 0.42
 			_beam(g, tr, P.call(s0, SL, 0), P.call(s1, SL, 0), .05, .2)
-			for u in [s0, s1]: _beam(g, tr, P.call(u, 0, 0), P.call(u, SL, 0), .05, .24)
+			for u in [s0, s1]:
+				var at := 0.0
+				for h in cuts: if h.get("clean", false) and u > h.u0 - .01 and u < h.u1 + .01: _beam(g, tr, P.call(u, at, 0), P.call(u, h.v0, 0), .05, .24); at = h.v1
+				if at < SL: _beam(g, tr, P.call(u, at, 0), P.call(u, SL, 0), .05, .24)
 		_beam(g, tr, Vector3(s0, pk + .06, c) if ax else Vector3(c, pk + .06, s0), Vector3(s1, pk + .06, c) if ax else Vector3(c, pk + .06, s1), .12, .06)
+	for rf in def.get("roofs", []):      # boarded gable ends where there is no attic room behind to close them
+		for end in rf.get("gables", []):
+			var q: Array = rf.rect; var ax: bool = rf.get("axis", "x") == "x"; var lo: float = (q[1] if ax else q[0]) - EXT; var hi: float = (q[3] if ax else q[2]) + EXT; var mid := (lo + hi) * .5; var u: float = (q[0] if ax else q[1]) - EXT if int(end) == 0 else (q[2] if ax else q[3]) + EXT; var N := (Vector3(1, 0, 0) if ax else Vector3(0, 0, 1)) * (-1.0 if int(end) == 0 else 1.0); var P := []
+			for v in [lo, hi, mid]: P.append(Vector3(u, roof_y(rf, Vector2(u, v)) - .03, v) if ax else Vector3(v, roof_y(rf, Vector2(v, u)) - .03, u))
+			var base: float = float(rf.eave) - 0.45; var A: Vector3 = P[0]; var C: Vector3 = P[1]; var A0 := Vector3(A.x, base, A.z); var C0 := Vector3(C.x, base, C.z); var gs := Mats.get_mat(def.get("siding", "siding"))
+			g.tri(gs, [A, C, P[2]], N, [Vector2.ZERO, Vector2.RIGHT, Vector2.UP]); g.quad(gs, [A0, C0, C, A], N, [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.UP]); g.tri(un, [A, C, P[2]], -N, [Vector2.ZERO, Vector2.RIGHT, Vector2.UP], [], [], false)
 	for t in def.get("towers", []):
 		var p := inset(poly_of(t), -EXT - 0.35); var y: float = t.eave; var pk: float = t.peak; var cc := Vector2.ZERO; for v in p: cc += v / p.size()
 		for i in p.size():

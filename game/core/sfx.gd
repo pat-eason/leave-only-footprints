@@ -35,6 +35,16 @@ func beds(w: Dictionary) -> void:
 	for n in w: if not amb.has(n) and bank.has(n): var p := AudioStreamPlayer.new(); p.stream = pick(n); p.bus = "Ambience"; p.volume_db = -60.0; add_child(p); p.play(randf() * 8.0); amb[n] = {"p": p, "v": 0.0}
 	for n in amb: amb[n]["t"] = float(w.get(n, 0.0))
 func _process(dt: float) -> void:
+	_tunes(dt)
 	for n in amb: var a: Dictionary = amb[n]; a.v = move_toward(a.v, a.get("t", 0.0), dt * 0.7); a.p.volume_db = linear_to_db(maxf(a.v, 0.0005)) + float(LEVEL.get(n, 0.0)); a.p.stream_paused = a.v < 0.001
+## one piece of music at a time, faded in and out; "" for silence
+var tune := ""
+var radio := true
+var songs := {}
+func music(n: String) -> void: tune = n
+func _tunes(dt: float) -> void:
+	if tune != "" and not songs.has(tune) and ResourceLoader.exists("res://assets/music/%s.ogg" % tune): var s: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % tune); s.loop = true; var q := AudioStreamPlayer.new(); q.stream = s; q.bus = "Music"; q.volume_db = -60.0; add_child(q); q.play(); songs[tune] = {"p": q, "v": 0.0}
+	for k in songs:
+		var a: Dictionary = songs[k]; var on: bool = k == tune and (radio or k != "garage"); a.v = move_toward(a.v, 1.0 if on else 0.0, dt * (0.30 if on else 0.45)); a.p.volume_db = linear_to_db(maxf(a.v * a.v, 0.0005)); a.p.stream_paused = a.v < 0.001
 func reverb(room: float, wet: float) -> void:
 	var r: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Room"), 0); r.room_size = lerpf(r.room_size, room, 0.08); r.wet = lerpf(r.wet, wet, 0.08)

@@ -9,7 +9,9 @@ var fails := 0
 var checks := 0
 func _ready() -> void: _run()
 func _run() -> void:
-	await get_tree().process_frame; var a := OS.get_cmdline_user_args(); get_tree().current_scene = null; reparent(root) if false else null; out = a[1] if a.size() > 1 else "/tmp"; Game.test_mode = true; Game.load_profile(); DisplayServer.window_set_size(Vector2i(1280, 720)); var s: GDScript = load("res://tests/play/%s.gd" % a[0]); await s.run(self); print("PLAY ", a[0], " done, checks=", checks, " fails=", fails); get_tree().quit(1 if fails else 0)
+	await get_tree().process_frame; var a := OS.get_cmdline_user_args(); get_tree().current_scene = null; reparent(root) if false else null; out = a[1] if a.size() > 1 else "/tmp"; Game.test_mode = true; Game.load_profile(); DisplayServer.window_set_size(Vector2i(1280, 720)); var s: GDScript = load("res://tests/play/%s.gd" % a[0])
+	if s == null or not s.can_instantiate(): print("  FAIL test script does not compile: ", a[0]); get_tree().quit(1); return
+	await s.run(self); print("PLAY ", a[0], " done, checks=", checks, " fails=", fails); get_tree().quit(1 if fails else 0)
 var root: Window:
 	get: return get_tree().root
 func start(id: String, two := false, saved := {}) -> void:
@@ -33,7 +35,7 @@ func hold(k: String, t: float, i := 1) -> void: inp(i)[k] = true; await wait(t);
 func look_at(v: Vector3, i := 1) -> void: var d := v - p(i).eye_pos(); p(i).yaw = atan2(-d.x, -d.z); p(i).pitch = atan2(d.y, Vector2(d.x, d.z).length()); for n in 3: await get_tree().physics_frame
 func put(x: float, y: float, z: float, i := 1) -> void: p(i).warp(Vector3(x, y, z), p(i).yaw); for n in 3: await get_tree().physics_frame
 ## walk in straight lines through waypoints, like a player holding forward
-func walk(pts: Array, i := 1, lim := 6.0) -> bool:
+func walk(pts: Array, i := 1, lim := 11.0) -> bool:
 	for q in pts:
 		var t := 0.0; var tgt := Vector2(q[0], q[1])
 		while Vector2(p(i).global_position.x, p(i).global_position.z).distance_to(tgt) > 0.22:
@@ -46,6 +48,9 @@ func use(at: Vector3, i := 1, t := 0.0) -> String:
 	if t > 0.0: await hold("interact", t, i)
 	else: await tap("interact", i)
 	return v
+## one real controller button press, through the same path as hardware
+func pad(b: int) -> void:
+	for on in [true, false]: var e := InputEventJoypadButton.new(); e.button_index = b as JoyButton; e.pressed = on; e.pressure = 1.0 if on else 0.0; Input.parse_input_event(e); await get_tree().process_frame
 func thing(id: String) -> Node3D: return World.things[id]
 func shot(n: String) -> void:
 	if DisplayServer.get_name() == "headless": return

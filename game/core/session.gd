@@ -25,10 +25,11 @@ func _ready() -> void:
 	add_to_group("session"); World.begin(id, saved); ui = CanvasLayer.new(); ui.layer = 5; add_child(ui); world = StageWorld.new(); world.name = "World"; world.session = self; add_child(world); world.load_stage(id, {"no_gi": Game.test_mode and OS.get_environment("GI") == ""})
 	sheet = MapSheet.new(); sheet.setup(self); add_child(sheet)
 	if id == "garage": garage = Garage.new(); garage.build(self)
-	_views(); _roster(); Net.roster_changed.connect(_roster); Net.partner_left.connect(_left); World.patched.connect(_patched); World.happened.connect(_event); Settings.changed.connect(_share); Input.joy_connection_changed.connect(func(_a, _b): _devices()); _share()
+	Sfx.music("garage" if id == "garage" else ""); _views(); _roster(); Net.roster_changed.connect(_roster); Net.partner_left.connect(_left); World.patched.connect(_patched); World.happened.connect(_event); Settings.changed.connect(_share); Input.joy_connection_changed.connect(func(_a, _b): _devices()); _share()
 	if Net.online and not multiplayer.is_server(): World.ask_snapshot.rpc_id(1)
 	if Net.online: _im_in.rpc()
 	done_said = _complete(); shown = true; await get_tree().process_frame; ready_to_show.emit()
+	if id != "garage": for q in huds.values(): q.show_tips([["view", "First person / over the shoulder"], ["raise", "Look closer"], ["pack", "Hold for your pack"], ["flashlight", "Flashlight"], ["map", "Map"], ["notes", "Field notes"]])
 	if id != "garage" and World.state._map.rooms.is_empty(): Game.say(world.def.get("arrive", world.def.get("name", "")), 1); if players.has(2) and players[2].local: Game.say(world.def.get("arrive", ""), 2)
 @rpc("any_peer", "call_remote", "reliable")
 func _im_in() -> void:
@@ -43,7 +44,7 @@ func _exit_tree() -> void: get_viewport().disable_3d = false; store()
 func _share() -> void:
 	var seen := []
 	for i in views: if views[i] not in seen: seen.append(views[i]); Settings.apply_viewport(views[i], 0.85 if split() else 1.0)
-	for p in players.values(): if p.cam: p.cam.fov = Settings.v.fov
+	for p in players.values(): if p.cam: p.cam.fov = Settings.vfov()
 func cam_parent(pid: int) -> Node: return views[pid] if split() else self
 func _devices() -> void:
 	var pads := Input.get_connected_joypads(); for p in players.values(): if p.local and not bots.has(p.pid): p.inp.device = PInput.ALL if not split() else ((PInput.KBM if pads.size() < 2 else pads[0]) if p.pid == 1 else (pads[-1] if pads else 99))
@@ -101,8 +102,8 @@ func pencil_move(p: Player, d: Vector2) -> void:
 func map_hold(p: Player, dt: float) -> void:
 	if p.level and p.level != sheet.level and p.aim < 0.3: sheet.page(p.level)
 	if p.aim > 0.6:
-		sheet.cursor_on = true; if p.inp.just("zoom_in") or p.inp.just("sprint"): sheet.turn(1)
-		if p.inp.just("zoom_out") or p.inp.just("crouch"): sheet.turn(-1)
+		sheet.cursor_on = true; if p.inp.just("zoom_in") or p.inp.just("emote"): sheet.turn(1)
+		if p.inp.just("zoom_out") or p.inp.just("pack"): sheet.turn(-1)
 		if p.inp.down("use"):
 			drew[p.pid] = Time.get_ticks_msec()
 			var a: Array = stroke.get(p.pid, []); var u: Vector2 = pencil.get(p.pid, Vector2(0.5, 0.5)); if a.is_empty() or Vector2(a[-1][0], a[-1][1]).distance_to(u) > 0.004: a.append([snappedf(u.x, 0.001), snappedf(u.y, 0.001)]); stroke[p.pid] = a; sheet.live = a; sheet.dirty()
@@ -111,7 +112,9 @@ func map_hold(p: Player, dt: float) -> void:
 		if p.inp.just("alt"): sheet.erase_last(p.pid)
 		return
 	sheet.cursor_on = false; var r := p.room; var known: bool = r == "" or World.state._map.rooms.has(r) or world.room_def(r).get("minor", false)
-	if p.inp.down("use") and not known and p.speed_now < 0.6:
+	var blind: bool = not known and p.lit() < 0.22
+	if p.inp.just("use") and blind: Game.say("Too dark to draw. I need a light.", p.pid)
+	if p.inp.down("use") and not known and not blind and p.speed_now < 0.6:
 		if not sketch.has(p.pid) or sketch[p.pid].room != r: sketch[p.pid] = {"room": r, "t": 0.0}; World.event("sound", {"n": "pencil", "p": p.eye_pos(), "db": -4.0})
 		sketch[p.pid].t += dt; sheet.ghost = {"room": r, "t": sketch[p.pid].t / 2.6}; sheet.dirty()
 		if sketch[p.pid].t > 2.6: sketch.erase(p.pid); sheet.ghost = {}; World.act("_map", "set", {"rooms": {r: true}}, p.pid)
@@ -122,7 +125,7 @@ func _patched(tid: String, patch: Dictionary) -> void:
 	if tid == "_map":
 		sheet.dirty()
 		if _complete() and not done_said:
-			done_said = true; store(); for q in players.values(): if q.local: Game.say("That's every room. The plan is finished, and there's another place on the corkboard.", q.pid)
+			done_said = true; store(); for q in players.values(): if q.local: Game.say("That's every room. The plan is finished, and there's another place on the corkboard. Time to walk back to the van.", q.pid)
 	if tid == "_pois" or tid == "_notes": for h in huds.values(): h.notes_dirty = true
 # ---------------------------------------------------------------- photographs
 func shoot(p: Player) -> void:
@@ -142,16 +145,29 @@ func _thumb(key: String, b: PackedByteArray) -> void:
 	var im := Image.new(); if im.load_jpg_from_buffer(b) == OK: DirAccess.make_dir_recursive_absolute("user://photos"); im.save_jpg("user://photos/%s.jpg" % key, 0.9)
 ## what a photo is of: in frame, close enough for the focal length, and actually visible
 func frame_pois(p: Player) -> Array:
-	var out := []; var o := p.eye_pos(); var fwd := p.look_dir(); var up := Vector3.UP; var rt := fwd.cross(up).normalized(); up = rt.cross(fwd); var th := tan(deg_to_rad(float(Settings.v.fov)) * 0.5) / (p.zoom * 1.25); var sp = world.get_world_3d().direct_space_state
+	var dim := false; var out := []; var o = p.eye_pos(); var fwd = p.look_dir(); var up := Vector3.UP; var rt = fwd.cross(up).normalized(); up = rt.cross(fwd); var th = tan(deg_to_rad(Settings.vfov()) * 0.5) / (p.zoom * 1.25); var sp = world.get_world_3d().direct_space_state
 	for q in world.props.pois:
 		var v: Vector3 = q.p - o; var d := v.dot(fwd); if d < 0.15 or v.length() > q.r * (0.6 + 0.4 * p.zoom): continue
 		if absf(v.dot(rt)) / d > th * 1.35 or absf(v.dot(up)) / d > th * 0.92: continue
 		var h = sp.intersect_ray(PhysicsRayQueryParameters3D.create(o, q.p, 1)); if h and h.position.distance_to(q.p) > 0.7: continue
+		if p.lit(q.p, world.locate(q.p)[1]) < 0.12: dim = true; continue
 		out.append(q)
+	if dim and out.is_empty(): Game.say("Too dark. That's a photo of nothing.", p.pid)
 	return out
 func pin_photo(p: Player, key: String) -> void: World.act("_map", "set", {"pins": {key: {"l": p.level if p.level else "first", "x": snappedf(p.global_position.x, 0.01), "z": snappedf(p.global_position.z, 0.01), "a": snappedf(p.yaw, 0.01)}}}, p.pid); World.event("sound", {"n": "paper", "p": p.eye_pos(), "db": -6.0})
 # ---------------------------------------------------------------- panels
-func station(kind: String, p: Player) -> void: open(kind, p.pid)
+func station(kind: String, p: Player) -> void:
+	if kind == "radio": Sfx.radio = not Sfx.radio; Sfx.ui("dial_click", -8.0); return
+	if kind == "home":
+		var far := players.values().filter(func(q): return q.pid != p.pid and q.global_position.distance_to(p.global_position) > 7.0)
+		if not far.is_empty(): Game.say("Not without %s. They're still in there." % far[0].info.get("name", "your partner"), p.pid); return
+	open(kind, p.pid)
+## everyone's at the van: whoever turned the key asks, the host drives
+func go_home() -> void:
+	if Net.online and not multiplayer.is_server(): _home.rpc_id(1)
+	else: _home()
+@rpc("any_peer", "call_remote", "reliable")
+func _home() -> void: Sfx.ui("van_start", -4.0); store(); Game.prep()
 func open(kind: String, pid: int) -> void:
 	if ui.has_node("Board"): return
 	var b = Board.new(); b.name = "Board"; b.setup(kind, pid, self); ui.add_child(b)

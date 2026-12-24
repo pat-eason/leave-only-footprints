@@ -17,7 +17,9 @@ func verb(p: Player) -> String:
 	if st().get("pinned", false) or p.carry: return ""
 	if st().get("wedged", false): return "Take the wedge back" if not outside(p) or p.stance == "stand" else ""
 	if not outside(p): return "Set the pin" 
-	return "Lift and hold"
+	return "Lift the panel"
+func holds(p: Player) -> bool: return not fixed() and outside(p)
+func busy_text(_p: Player) -> String: return "Hold it up"
 func alt_verb(p: Player) -> String: return "Kick the wedge under" if p.busy == self and p.has("wedge") else ""
 func use(p: Player) -> void:
 	if st().get("wedged", false): World.act(id, "unwedge", {}, p.pid); p.take("wedge"); return

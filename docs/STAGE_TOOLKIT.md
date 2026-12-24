@@ -49,6 +49,10 @@ The first load bakes bounce light (about 6 seconds) and caches it as `<id>.voxel
 
 Set `t` for things that do something: `pickup`, `note`, `examine` (add `gives` to hide a key in it), `look`, `seat`, `piano`, `lamp`, `station`, `safe`, `sluice`, `wood_ladder`, `dumbwaiter`, `art`, `light`, `poi`. Add `poi` to any prop to make it a photo subject. Ladder spots go in `ladders`; the outdoors goes in `grounds`.
 
+Every location needs a way home: `{"t": "station", "station": "home", "hold": 1.0, "of": "van"}` beside a van. `of` names the model that lights up when someone looks at it.
+
+Start from a real floor plan of the right period, then furnish each room for what it was used for before you age it. `tools/play.sh overlap` finds furniture inside furniture.
+
 ## What the checker proves
 
 `tools/stage_check.py` catches missing keys, duplicate ids, notes without text and photo subjects nobody placed. It then plays the lock-and-key graph as two people, one well-packed person and one person with nothing, and lists the core rooms each can't reach. It knows logic, not furniture: a wardrobe across a doorway needs a playthrough.

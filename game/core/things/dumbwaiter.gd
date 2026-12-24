@@ -29,6 +29,10 @@ func build(wd: Node, d: Dictionary) -> Dumbwaiter:
 	return self
 func rider() -> int: return int(st().get("rider", 0))
 func verb(p: Player) -> String: return "Haul the rope " + ("down" if float(st().get("dir", 1.0)) < 0.0 else "up") if p.mode == Player.M.WALK and p.carry == "" else ""
+func holds(_p: Player) -> bool: return true
+func busy_text(_p: Player) -> String: return "Keep hauling"
+func progress() -> float: return clampf(pos / 2.0, 0.0, 1.0)
+func lit_nodes() -> Array: return find_children("*", "MeshInstance3D", true, false)
 func use(p: Player) -> void: p.start_busy(self)
 func working(p: Player, dt: float) -> bool:
 	var ph := Time.get_ticks_msec() * 0.004; for i in 2: p.grab(i, BodyMod.grip(global_transform * Vector3(0.0, 0.25 + 0.22 * sin(ph + i * PI), 0.09), -global_basis.z + Vector3.UP * 0.7, global_basis.x * (-1.0 if i == 1 else 1.0)), 0.2)
