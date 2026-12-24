@@ -1,0 +1,170 @@
+{
+ "steps_wood": {
+  "session": "2zHmVIRQb1V3M6rpUiyd",
+  "hits": true
+ },
+ "steps_debris": {
+  "session": "WHpOLro7IBLKuIvqBEdp",
+  "hits": true
+ },
+ "steps_stone": {
+  "session": "h4p4frQmv3nH6MrRr6zC",
+  "hits": true
+ },
+ "steps_leaves": {
+  "session": "zW9XViMo7sGMRdfusxjG",
+  "hits": true
+ },
+ "steps_water": {
+  "session": "4yhHfABvTN8DRN4eXJaJ",
+  "hits": true
+ },
+ "crawl_wood": {
+  "session": "98Co097VHr6jgpt2F1Ju",
+  "hits": true,
+  "th": 0.3,
+  "gap": 10
+ },
+ "creak": {
+  "session": "xSsc9Lq0H1bHj2tx75bG",
+  "hits": true,
+  "gap": 35
+ },
+ "strain": {
+  "session": "blH14zDF2JjpBEnvQE7a"
+ },
+ "floor_break": {
+  "session": "ZXUq4XGHqmAFaAZwbTg3"
+ },
+ "body_land": {
+  "session": "SLPalaAKTarg3iAsInnc"
+ },
+ "door_open": {
+  "session": "dyZSTQibrMUoXioSZDYh"
+ },
+ "door_close": {
+  "session": "57aN0Foss3BtHwV9GRKk"
+ },
+ "door_locked": {
+  "session": "A3eBpwjIxMaY32GTH3Kc"
+ },
+ "key_turn": {
+  "session": "shyP8Cpcd9KSGpZQnEA0"
+ },
+ "bolt_slide": {
+  "session": "TYs7hzC54d2yOENu9PXx"
+ },
+ "dial_click": {
+  "session": "kRemwqE5DKfBLptastFb"
+ },
+ "padlock_open": {
+  "session": "qJVXmhWwwVfUcMNPCN80"
+ },
+ "crank_loop": {
+  "session": "Fr4Z4lXPsW2hKpjfQdov",
+  "loop": true
+ },
+ "drain_loop": {
+  "session": "AbtrPvtQR8emgplzjoSW",
+  "loop": true
+ },
+ "pulley_loop": {
+  "session": "JNwip8rcfUTypvRcPI26",
+  "loop": true
+ },
+ "ladder_place": {
+  "session": "NWCKVwYlGDo9xlp1oYRL"
+ },
+ "ladder_step": {
+  "session": "S7NxG0LAAxQ7GuJKWq4w",
+  "hits": true
+ },
+ "shutter": {
+  "session": "Q35QIfqo0fblyASZeS4a"
+ },
+ "shutter_film": {
+  "session": "7XNVTnWnrUMzYGYoUesU"
+ },
+ "torch_click": {
+  "session": "a8Aa3rc7ado5cowqak90"
+ },
+ "paper": {
+  "session": "A7QthlMEpkDhQ5lvPumv",
+  "hits": true,
+  "gap": 20,
+  "th": 0.22
+ },
+ "pencil": {
+  "session": "uYQSIbr141FXZwUeR9LZ"
+ },
+ "pickup": {
+  "session": "EVMKsm4AJyuAyYY6xcbt",
+  "hits": true,
+  "th": 0.25,
+  "gap": 14
+ },
+ "cloth": {
+  "session": "XAyL5PCBmWVzmvrjRLK3",
+  "hits": true,
+  "gap": 16,
+  "th": 0.25
+ },
+ "zip": {
+  "session": "0VUi4xPtNK8QDI1BLcoI"
+ },
+ "amb_house": {
+  "session": "lYhHqSvjjc4Fehkeam2m",
+  "loop": true
+ },
+ "amb_cellar": {
+  "session": "hSH781TohuAMeYuMQPZ0",
+  "loop": true
+ },
+ "amb_attic": {
+  "session": "DLdsWfsc9olJ8uGl7qDH",
+  "loop": true
+ },
+ "amb_outside": {
+  "session": "yyF77LsqqXu8eqtfFx2j",
+  "loop": true
+ },
+ "house_settle": {
+  "session": "9UrXMXGqjifLQ4HEnsyP",
+  "hits": true,
+  "gap": 35,
+  "th": 0.12
+ },
+ "pigeons": {
+  "session": "p8B7C9Fb5a7eRnjvLcZA"
+ },
+ "breath_tired": {
+  "session": "qFK5RBRwnBySRnfV12A1",
+  "loop": true
+ },
+ "cough": {
+  "session": "WmgcHw9PGrP91z1UUaps",
+  "hits": true,
+  "th": 0.18,
+  "gap": 12
+ },
+ "heartbeat": {
+  "session": "HO6lBcei9z8ytPmytjEZ",
+  "loop": true
+ },
+ "piano": {
+  "session": "pU4s4Z9PSylZTQ8P2oEa",
+  "hits": true,
+  "gap": 20,
+  "th": 0.3
+ },
+ "panel_slide": {
+  "session": "DnZZg8tLNVxMtPcvasRG"
+ },
+ "match_lamp": {
+  "session": "2gpQF3nlDQh2b2JTA7Uq"
+ },
+ "amb_garage": {
+  "session": "P52f8fLeqt4IcbnJcCUQ",
+  "loop": true
+ }
+}

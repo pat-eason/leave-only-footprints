@@ -1,0 +1,7 @@
+.DS_Store
+research/catalog/
+assets_src/
+game/.godot/
+game/android/
+build/
+*.voxel.res

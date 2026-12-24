@@ -1,0 +1,8 @@
+## client half of the online test
+static func run(t) -> void:
+	await t.wait(4.0); t.check(Net.join("127.0.0.1") == OK, "joining"); t.check(await t.adopt("garage"), "in the host's garage as player %d" % Net.my_pid()); t.check(Net.my_pid() == 2, "second player")
+	t.check(await t.until(func() -> bool: return Game.scene is Session and Game.scene.id == "ashby", 45.0), "following to the house"); t.check(await t.adopt("ashby"), "at the house"); t.check(await t.until(func() -> bool: return World.state._flags.get("host_done", false), 40.0), "host's flag arrived"); t.check(absf(t.thing("d_back").target) > 1.1, "I see the back door open")
+	await t.put(1.6, .05, 6.6, 2); var v: String = await t.use(t.thing("k_library").point(), 2); t.check(await t.until(func() -> bool: return World.has_key("key_library"), 3.0), "took the key through the host: " + v); await t.wait(1.0)
+	t.inp(2)["emote"] = true; await t.wait(.15); t.inp(2)["aim"] = Vector2(0, -1); await t.wait(.2); t.inp(2)["aim"] = Vector2.ZERO; t.inp(2)["emote"] = false; await t.wait(2.5); await t.tap("flashlight", 2); await t.wait(1.5); World.act("_map", "set", {"rooms": {"back_parlor": true}}, 2)
+	t.check(await t.until(func() -> bool: return World.state._flags.get("host_down", false)), "host is hurt"); await t.wait(.8); t.check(t.p(1).mode == Player.M.DOWN, "and lying down here"); await t.put(2.2, .05, 6.4, 2); await t.look_at(t.p(1).global_position + Vector3.UP * .35, 2); await t.wait(.1); print("  ", t.p(2).focus.verb(t.p(2)) if t.p(2).focus else "-"); await t.hold("interact", 3.0, 2); await t.wait(1.0); t.check(t.p(1).mode == Player.M.WALK, "back on their feet")
+	Net.leave(); await t.wait(.5)

@@ -1,0 +1,20 @@
+{
+"id": "garage",
+"name": "The garage",
+"place": "Prep room",
+"levels": [
+ {"id": "first", "name": "Garage", "y": 0, "h": 3.0}
+],
+"spawn": [[4.6, 3.4, 0], [5.3, 4.2, 0]],
+"spawn_yaw": 20,
+"styles": {"garage": {"wall": {"tex": "stone_block_wall", "size": 2.2, "tint": [0.72, 0.71, 0.68], "decay": 0.0}, "wall_solid": "block", "floor": {"tex": "damaged_concrete_floor", "size": 2.6, "tint": [0.62, 0.61, 0.58], "dust": 0.25, "rubble": 0.0}, "trim": "wood_beam", "base": 0.0, "beams": true, "joist_axis": "x", "surface": "stone"}},
+"rooms": [
+ {"id": "garage", "name": "Garage", "level": "first", "rect": [0, 0, 10, 7.5], "style": "garage", "clean": true}
+],
+"openings": [
+ {"type": "window", "level": "first", "at": [0, 5.4], "w": 1.2, "h": 0.9, "sill": 1.4, "lights": [3, 2]}
+],
+"light": {"sky": "kloofendal_overcast_puresky", "sky_energy": 0.06, "sun": [-20, 60, 0], "exposure": 0.34, "dust": 0.006, "ambient": [0.8, 0.75, 0.65, 0.05]},
+"gi": {"size": [11, 4, 8.5], "at": [5, 1.5, 3.75], "interior": true},
+"prep": {"shelf": [[1.0, 1.14, 0.36], [1.42, 1.14, 0.36], [1.8399999999999999, 1.14, 0.36], [2.26, 1.14, 0.36], [1.0, 1.64, 0.36], [1.42, 1.64, 0.36], [1.8399999999999999, 1.64, 0.36], [2.26, 1.64, 0.36], [1.0, 0.64, 0.36], [1.42, 0.64, 0.36], [1.8399999999999999, 0.64, 0.36], [2.26, 0.64, 0.36], [1.0, 0.14, 0.36], [1.42, 0.14, 0.36], [1.8399999999999999, 0.14, 0.36], [2.26, 0.14, 0.36]], "bench": [[3.35, 0.925, 0.28], [4.55, 0.925, 0.28]], "scale": [2.6, 0.056, 1.98, 0]}
+}

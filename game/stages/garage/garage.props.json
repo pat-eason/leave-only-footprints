@@ -1,0 +1,399 @@
+{
+"props": [
+{
+"room": "garage",
+"m": "steel_shelf", "mat": "shelf_paint",
+"at": [
+1.62,
+0.36
+]
+},
+{
+"room": "garage",
+"m": "workbench", "tint": [0.72, 0.78, 0.82],
+"at": [
+4.35,
+0.42
+]
+},
+{
+"room": "garage",
+"m": "pegboard", "tint": [0.55, 0.62, 0.68],
+"at": [
+4.35,
+0.1
+],
+"y": 1.75
+},
+{
+"room": "garage",
+"m": "work_lamp",
+"at": [
+4.35,
+0.75
+],
+"y": 2.35
+},
+{
+"room": "garage",
+"m": "work_lamp",
+"at": [
+7.6,
+3.6
+],
+"y": 2.7
+},
+{
+"room": "garage",
+"m": "work_lamp",
+"at": [
+1.6,
+3.9
+],
+"y": 2.7
+},
+{
+"room": "garage",
+"m": "van",
+"at": [
+7.7,
+4.3
+],
+"rot": 0,
+"far": true
+},
+{
+"room": "garage",
+"m": "garage_door",
+"at": [
+7.7,
+7.4
+],
+"rot": 180
+},
+{
+"room": "garage",
+"m": "locker",
+"at": [
+0.34,
+3.0
+],
+"rot": 90
+},
+{
+"room": "garage",
+"m": "corkboard", "tint": [0.72, 0.8, 0.86],
+"at": [
+7.0,
+0.1
+],
+"y": 1.6
+},
+{
+"room": "garage",
+"m": "scale",
+"at": [
+2.6,
+2.1
+]
+},
+{
+"room": "garage",
+"m": "rug",
+"at": [
+3.8,
+3.6
+],
+"rot": 90,
+"s": [
+0.9,
+1,
+0.9
+],
+"nc": true
+},
+{
+"room": "garage",
+"m": "crowbar_01",
+"at": [
+3.6,
+0.16
+],
+"y": 1.75,
+"nc": true
+},
+{
+"room": "garage",
+"m": "pipe_wrench",
+"at": [
+3.95,
+0.16
+],
+"y": 1.75,
+"nc": true
+},
+{
+"room": "garage",
+"m": "hatchet",
+"at": [
+4.3,
+0.16
+],
+"y": 1.75,
+"nc": true
+},
+{
+"room": "garage",
+"m": "bolt_cutters_01",
+"at": [
+4.7,
+0.16
+],
+"y": 1.75,
+"nc": true
+},
+{
+"room": "garage",
+"m": "garden_gloves_01",
+"at": [
+5.1,
+0.16
+],
+"y": 1.75,
+"nc": true,
+"rx": 90
+},
+{
+"room": "garage",
+"m": "metal_toolbox",
+"at": [
+5.15,
+0.42
+],
+"y": 0.24
+},
+{
+"room": "garage",
+"m": "cardboard_box_01",
+"at": [
+9.3,
+1.0
+],
+"rot": 20
+},
+{
+"room": "garage",
+"m": "cardboard_box_01",
+"at": [
+9.35,
+1.05
+],
+"y": 0.34,
+"rot": -10
+},
+{
+"room": "garage",
+"m": "wooden_ladder",
+"at": [
+9.4,
+2.6
+],
+"rot": -90
+},
+{
+"room": "garage",
+"m": "wooden_stool_01",
+"at": [
+4.9,
+1.5
+]
+},
+{
+"room": "garage",
+"t": "seat",
+"at": [
+4.9,
+1.5
+],
+"rot": 180,
+"h": 0.44
+},
+{
+"room": "garage",
+"m": "plastic_thermos",
+"at": [
+5.25,
+0.55
+],
+"y": 0.915
+},
+{
+"room": "garage",
+"m": "sofa_02",
+"at": [
+2.3,
+6.7
+],
+"rot": 180
+},
+{
+"room": "garage",
+"t": "seat",
+"at": [
+2.3,
+6.65
+],
+"rot": 180,
+"h": 0.42
+},
+{
+"room": "garage",
+"m": "wooden_crate_01",
+"at": [
+0.8,
+6.8
+],
+"rot": 10
+},
+{
+"room": "garage",
+"m": "vintage_suitcase",
+"at": [
+0.5,
+4.6
+],
+"rot": 90,
+"s": 0.5
+},
+{
+"room": "garage",
+"t": "light",
+"at": [
+4.35,
+1.1
+],
+"y": 2.1,
+"range": 6,
+"e": 1.6,
+"col": [
+1,
+0.92,
+0.78
+],
+"size": 0.3
+},
+{
+"room": "garage",
+"t": "light",
+"at": [
+6.4,
+3.6
+],
+"y": 2.45,
+"range": 8,
+"e": 1.8,
+"col": [
+1,
+0.94,
+0.82
+],
+"size": 0.3
+},
+{
+"room": "garage",
+"t": "light",
+"at": [
+1.7,
+4.0
+],
+"y": 2.45,
+"range": 6.5,
+"e": 1.8,
+"col": [
+1,
+0.92,
+0.78
+],
+"size": 0.3
+},
+{
+"room": "garage",
+"t": "station",
+"at": [
+0.6,
+3.0
+],
+"h": 1.2,
+"verb": "Open the locker",
+"station": "wardrobe"
+},
+{
+"room": "garage",
+"t": "station",
+"at": [
+7.0,
+0.15
+],
+"h": 1.6,
+"verb": "Look at the corkboard",
+"station": "corkboard"
+},
+{
+"room": "garage",
+"t": "station",
+"at": [
+6.6,
+3.4
+],
+"h": 1.1,
+"verb": "Get in the van",
+"station": "corkboard",
+"spread": 0.6
+},
+{
+"room": "garage",
+"t": "art",
+"at": [
+6.6,
+0.125
+],
+"y": 1.75,
+"rot": 0,
+"aw": 0.3,
+"ah": 0.22,
+"style": "print",
+"size": 60,
+"text": "HARROW'S END\nVermont\npop. 611"
+},
+{
+"room": "garage",
+"t": "art",
+"at": [
+7.3,
+0.125
+],
+"y": 1.8,
+"rot": 0,
+"aw": 0.24,
+"ah": 0.32,
+"style": "hand",
+"size": 40,
+"text": "The Ashby House\n\nback door is OPEN\n(it's always the\nback door)\n\ncellar floods"
+},
+{
+"room": "garage",
+"t": "art",
+"at": [
+7.1,
+0.125
+],
+"y": 1.35,
+"rot": 0,
+"aw": 0.32,
+"ah": 0.22,
+"style": "hand",
+"size": 44,
+"text": "mill next?\nneed a full plan\nof the house first"
+}
+]
+}
