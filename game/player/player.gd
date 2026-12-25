@@ -44,6 +44,7 @@ var lean := Vector2.ZERO
 var bob := 0.0
 var shake := 0.0
 var water := 0.0                # depth at the feet
+var dry := 0.0                  # 1 = deep enough that whatever is in the hands is held up out of the water
 var room := ""
 var level := ""
 var lamp: SpotLight3D
@@ -54,6 +55,12 @@ var trip_t := 0.0
 var fill: OmniLight3D
 var grabs := [null, null]       # world Transform3D per hand while touching something
 var grab_t := [0.0, 0.0]
+var grip_curl := [-1.0, -1.0]   # how closed each hand is round what it holds, -1 = just touching
+var grip_kind := ["", ""]       # what sort of grip, and the thing itself for the fingers to find (see BodyMod)
+var grip_on := [null, null]
+var shown_v := Vector3.ZERO     # how fast the body is seen to move, the same for a partner's as for your own
+var shown_p := Vector3.INF
+var turning := false
 var net_t := 0.0
 var net_to := {}
 var clamber := {}
@@ -62,6 +69,8 @@ var down_t := 0.0
 var exert := 0.0                # recent effort, drives breathing
 var cough_t := 25.0
 var breath: AudioStreamPlayer3D
+var rim: OmniLight3D
+var rim_k := 0.22
 var heart: AudioStreamPlayer3D
 var vel_flat := Vector3.ZERO
 var dyn_yaw := 0.0
@@ -74,6 +83,13 @@ var boom := 1.3                 # current third-person camera distance
 var over := 0.0                 # 0..1, how far the camera has moved in to look at something in the hands
 var braced := [0.0, 0.0]        # seconds each palm has been on a wall
 var beat_t := 0.0
+var blob: Decal
+var door_j := {}                # the door being worked: {d, side, from, to, t, hand}
+var door_near: Door
+var door_touch := 0.0
+var shoving: Loose              # furniture being pushed
+var shove_t := 0.0
+const DEEP := {"stand": 1.40, "crouch": 0.86, "crawl": 0.30}      # water never closes over the shoulders
 var mirror := 0.0               # wardrobe camera, 0..1
 var mirror_yaw := 0.0
 var mirror_dir := 0.0
@@ -87,15 +103,18 @@ func setup(p: int, s: Node, is_local: bool) -> void:
 	pid = p; session = s; local = is_local; name = "P%d" % p; collision_layer = 2; collision_mask = 1 | 16; floor_max_angle = deg_to_rad(52); floor_snap_length = 0.28; safe_margin = 0.01
 	cap = CapsuleShape3D.new(); cap.radius = 0.23; cap.height = H.stand; shape = CollisionShape3D.new(); shape.shape = cap; shape.position.y = cap.height * 0.5; add_child(shape)
 	rig = Rig.new(); rig.top_level = true; rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(rig); third = Settings.v.third
-	lamp = _spot(14.0, 46.0, 3.2, Color(0.90, 0.95, 1.0)); torch = _spot(26.0, 40.0, 14.0, Color(1.0, 0.94, 0.84)); breath = Sfx.loop3d("breath_tired", self, -60.0); breath.position.y = 1.5; heart = Sfx.loop3d("heartbeat", self, -60.0)
+	lamp = _spot(14.0, BEAM, 3.6, Color(0.90, 0.95, 1.0)); torch = _spot(26.0, BEAM, 17.0, Color(1.0, 0.94, 0.84)); breath = Sfx.loop3d("breath_tired", self, -60.0); breath.position.y = 1.5; heart = Sfx.loop3d("heartbeat", self, -60.0)
+	if DisplayServer.get_name() != "headless": blob = Contact.under(rig, AABB(Vector3(-0.20, 0, -0.18), Vector3(0.40, 0.1, 0.36)), 0.62, 0.16)
 	if local: _camera()
+const BEAM := 62.0      # half angle; the hot spot and the spill are drawn in beam.png (tools/make_beam.py)
 func _spot(r: float, a: float, e: float, c: Color) -> SpotLight3D:
-	var l := SpotLight3D.new(); l.spot_range = r; l.spot_angle = a; l.spot_angle_attenuation = 0.7; l.light_energy = e; l.light_color = c; l.shadow_enabled = true; l.light_cull_mask = 0xFFFFFFFF & ~Rig.body_layer(pid); l.shadow_caster_mask = l.light_cull_mask & ~(1 << (10 + pid)); l.visible = false; l.top_level = true; l.light_projector = load("res://assets/generated/beam.png") if ResourceLoader.exists("res://assets/generated/beam.png") else null
-	l.light_volumetric_fog_energy = 1.4; l.light_indirect_energy = 1.6; l.shadow_bias = 0.03; l.shadow_normal_bias = 1.0; l.light_size = 0.02; l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; l.distance_fade_enabled = false; l.add_to_group("beam"); add_child(l); return l
+	var l := SpotLight3D.new(); l.spot_range = r; l.spot_angle = a; l.spot_angle_attenuation = 0.25; l.light_energy = e; l.light_color = c; l.shadow_enabled = true; l.light_cull_mask = 0xFFFFFFFF & ~Rig.body_layer(pid); l.shadow_caster_mask = l.light_cull_mask & ~(1 << (10 + pid)) & ~StageWorld.EARTH; l.visible = false; l.top_level = true; l.light_projector = load("res://assets/generated/beam.png") if ResourceLoader.exists("res://assets/generated/beam.png") else null
+	l.light_volumetric_fog_energy = 0.75; l.light_indirect_energy = 1.6; l.shadow_bias = 0.03; l.shadow_normal_bias = 1.0; l.light_size = 0.02; l.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; l.distance_fade_enabled = false; l.add_to_group("beam"); add_child(l); return l
 func _camera() -> void:
 	cam = Camera3D.new(); cam.top_level = true; cam.near = 0.04; cam.far = 260.0; cam.fov = Settings.vfov(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.attributes = session.world.cam_attributes(); session.cam_parent(pid).add_child(cam); cam.current = true
 	fill = OmniLight3D.new(); fill.omni_range = 1.1; fill.light_energy = 0.0; fill.light_color = Color(1, 0.96, 0.9); fill.position = Vector3(0.25, 0.25, 0.1); cam.add_child(fill)
-func dress(i: Dictionary) -> void: info = i; rig.build(i.look, i["load"], pid); if hand: rig.hold(hand_model())
+	rim = OmniLight3D.new(); rim.omni_range = 3.2; rim.omni_attenuation = 0.7; rim.light_energy = 0.0; rim.light_specular = 0.10; rim.light_color = Color(0.86, 0.93, 1.0); rim.light_volumetric_fog_energy = 0.0; rim.light_cull_mask = (0xF << 11) | 0x1E; rim.position = Vector3(-0.75, 0.7, 0.25); cam.add_child(rim)      # touches people only: keeps them from being cut-outs against a window
+func dress(i: Dictionary) -> void: info = i; rig.build(i.look, i["load"], pid); rig.mod.mv.stepped.connect(_contact); if hand: rig.hold(hand_model())
 func hand_model() -> String: return {"camera": "mirrorless" if has("mirrorless") else "phone", "map": "map_board"}.get(hand, hand)
 func has(g: String) -> bool:
 	var l: Dictionary = info["load"]; return int(l.get("pack", {}).get(g, 0)) > 0 or g in [l.get("lamp", ""), l.get("hat", ""), l.get("face", ""), l.get("feet", ""), l.get("hands", "")]
@@ -153,6 +172,7 @@ func set_third(on: bool) -> void:
 func _can_fit(h: float, at := global_position) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new(); var c := CapsuleShape3D.new(); c.radius = 0.20; c.height = maxf(h - 0.06, 0.41); q.shape = c; q.transform = Transform3D(Basis(), at + Vector3.UP * (h * 0.5 + 0.05)); q.collision_mask = 1; q.exclude = [get_rid()]; return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 func set_stance(s: String) -> void:
+	if water > DEEP[s]: return
 	if s == stance or (H[s] > H[stance] and not _can_fit(H[s])): return
 	stance = s; cap.height = H[s]; shape.position.y = cap.height * 0.5; Sfx.at("cloth", global_position + Vector3.UP * 0.6, -14.0)
 func _walk(dt: float, mv: Vector2, ctl: bool) -> void:
@@ -162,6 +182,7 @@ func _walk(dt: float, mv: Vector2, ctl: bool) -> void:
 		if inp.just("jump"):
 			if stance != "stand": set_stance("crouch" if stance == "crawl" else "stand")
 			elif not _try_clamber() and is_on_floor() and stamina > 10.0 and carry == "" and health > 35.0: velocity.y = 3.1; exertion(6.0); Sfx.at("cloth", global_position, -8.0)
+	if water > DEEP[stance]: set_stance("stand" if water > DEEP.crouch else "crouch")
 	var hurt := clampf((65.0 - health) / 65.0, 0.0, 1.0); var top := 1.42
 	if not inp.pad_last: running = inp.down("sprint")
 	elif ctl and inp.just("sprint") and aim < 0.5: running = not running
@@ -170,11 +191,12 @@ func _walk(dt: float, mv: Vector2, ctl: bool) -> void:
 	if stance == "crouch": top = 0.82
 	elif stance == "crawl": top = 0.5
 	elif run: top = 2.9
-	top *= lerpf(1.0, 0.62, hurt) * lerpf(1.0, 0.82, clampf(fatigue / 100.0, 0, 1)) / lerpf(1.0, burden(), 0.35) * lerpf(1.0, 0.45, clampf(water, 0, 1)) * lerpf(1.0, 0.6, aim) * lerpf(1.0, 0.78, gloom) * (0.7 if carry else 1.0)
-	var d := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var want := d * top; var k := (6.0 if want.length() > vel_flat.length() else 9.0) if is_on_floor() else 1.6; vel_flat = Vector3(velocity.x, 0, velocity.z).lerp(want, 1.0 - exp(-k * dt)); velocity.x = vel_flat.x; velocity.z = vel_flat.z
+	top *= lerpf(1.0, 0.62, hurt) * lerpf(1.0, 0.82, clampf(fatigue / 100.0, 0, 1)) / lerpf(1.0, burden(), 0.35) * lerpf(1.0, 0.60, clampf(water / 1.2, 0, 1)) * lerpf(1.0, 0.6, aim) * lerpf(1.0, 0.78, gloom) * (0.7 if carry else 1.0)
+	var d := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); if door_j and door_j.t < 0.5 and mv.length() < 0.1: var dv: Vector3 = door_j.d.knob(door_j.side) - global_position; dv.y = 0.0; if dv.length() > 0.62: d = dv.normalized(); top = 0.9
+	var want := _wade(d * top); var k := (6.0 if want.length() > vel_flat.length() else 9.0) if is_on_floor() else 1.6; vel_flat = Vector3(velocity.x, 0, velocity.z).lerp(want, 1.0 - exp(-k * dt)); velocity.x = vel_flat.x; velocity.z = vel_flat.z
 	if not is_on_floor(): velocity.y -= 9.8 * dt; air += dt; fall_from = maxf(fall_from, global_position.y)
 	else: velocity.y = minf(velocity.y, 0.0)
-	var was_air := air; move_and_slide()
+	var was_air := air; move_and_slide(); if d.length() > 0.1: _shoulder_in(d, dt)
 	if is_on_floor():
 		if was_air > 0.12: _land(fall_from - global_position.y)
 		air = 0.0; fall_from = -INF
@@ -184,10 +206,46 @@ func _walk(dt: float, mv: Vector2, ctl: bool) -> void:
 		step_d += speed_now * dt; var stride := 0.68 if not run else 1.05
 		if stance == "crouch": stride = 0.62
 		if stance == "crawl": stride = 0.55
-		if step_d > stride: step_d = 0.0; _footstep(run)
+		if step_d > stride * 2.2: step_d = 0.0; _footstep(run)      # normally a foot coming down does this, see _contact
 		if run: exertion(9.0 * dt * burden())
 		else: fatigue = minf(fatigue + 0.010 * dt * burden(), 90.0)
 	if stance != "stand" and not mvg: pass
+## further in than the shoulders is as far as anyone goes
+func _wade(v: Vector3) -> Vector3:
+	if water < 0.9 or v.length() < 0.05 or session.world == null: return v
+	var sp := get_world_3d().direct_space_state; var top: float = session.world.water_y
+	for a in [0.0, 0.7, -0.7, 1.35, -1.35]:
+		var q := v.rotated(Vector3.UP, a); var o := global_position + q.normalized() * 0.32; var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * 0.7, o - Vector3.UP * 0.7, 1, [get_rid()])); var fl: float = h.position.y if h else global_position.y - 0.7
+		if top - fl < DEEP.stand: return q * cos(a)
+	if hud and local: Game.hint("deep", "Any further and it's over your shoulders. There must be a way to let the water out.", pid)
+	return Vector3.ZERO
+## basins, baskets and the like come no higher than a shin: you step over them, and the one you catch with a foot goes skidding
+func _kick(d: Vector3, dt: float) -> void:
+	for l: Loose in Loose.lows:
+		if not is_instance_valid(l) or absf(l.global_position.y - global_position.y) > 0.45: continue
+		var q := l.global_transform.affine_inverse() * global_position; var e := l.box.end; var c := l.global_transform * Vector3(clampf(q.x, l.box.position.x, e.x), 0.0, clampf(q.z, l.box.position.z, e.z)); var v := c - global_position; v.y = 0.0
+		if v.length() < 0.17 and (v.length() < 0.02 or v.normalized().dot(d) > 0.3): l.push(self, d, c, dt)
+## lean on whatever is in the way: furniture slides, a door on the swing gives
+func _shoulder_in(d: Vector3, dt: float) -> void:
+	_kick(d, dt)
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i); var o := c.get_collider(); var n := -c.get_normal(); if n.y < -0.6 or d.dot(Vector3(n.x, 0, n.z).normalized()) < 0.25: continue
+		if o is Loose: o.push(self, (Vector3(n.x, 0, n.z).normalized() + d).normalized(), c.get_position(), dt); shoving = o; shove_t = 0.25
+		elif o is AnimatableBody3D and o.get_parent() is Door: o.get_parent().shove(self, d, c.get_position(), dt)
+func work_door(o: Door, to: float) -> void:
+	var side := signf((o.pivot.global_transform.affine_inverse() * global_position).z); var k := o.knob(side if side else 1.0) - global_position; var right := k.dot(rig.global_basis.x) > -0.05
+	door_j = {"d": o, "side": side if side else 1.0, "from": o.a, "to": to, "t": 0.0, "hand": 1 if hand == "" and right else 0, "away": false}
+## knob, turn, and then either draw it after you or put a palm to it
+func _door_hand(dt: float) -> void:
+	if door_j.is_empty(): return
+	var j := door_j; if not is_instance_valid(j.d): door_j = {}; return
+	j.t += dt; var o: Door = j.d; var i: int = j.hand; var m := rig.mod; var n: Vector3 = o.pivot.global_basis.z * float(j.side); var k: float = clampf(absf(o.a - j.from) / maxf(absf(j.to - j.from), 0.01), 0, 1); var sh := rig.global_position + Vector3.UP * (eye - 0.26) + rig.global_basis.x * (0.19 if i == 1 else -0.19)
+	var kb := o.knob(j.side); var flat := k > 0.16 and n.dot(rig.global_position - o.pivot.global_position) > 0.0 and absf(j.to) > absf(j.from); var x: Transform3D
+	if flat: var at := o.panel(j.side); x = BodyMod.grip(at + n * 0.02 - Vector3.UP * 0.09, Vector3.UP * 0.92 - n * 0.22, -n); m.curl[i] = lerpf(m.curl[i], 0.12, 1.0 - exp(-10.0 * dt))
+	else: var tw := smoothstep(0.16, 0.30, j.t) * (1.0 - smoothstep(0.1, 0.3, k)) * 0.7 * (1.0 if i == 1 else -1.0); x = BodyMod.hold_at(kb, -n + Vector3.UP * 0.10, Vector3.DOWN.rotated(n, tw), 0.098, 0.046); m.curl[i] = lerpf(m.curl[i], 1.15 if j.t > 0.14 else 0.4, 1.0 - exp(-14.0 * dt))
+	grip_kind[i] = "flat" if flat else "knob"; grip_on[i] = null if flat or j.t < 0.12 else ["ball", Transform3D(Basis(), kb), Vector3.ONE * 0.027]; if k < 0.14: m.gaze = kb; m.gaze_to = 1.0
+	if j.t > 3.0 or k > 0.97 and j.t > 0.5 or sh.distance_to(x.origin) > 0.74 and j.t > 0.6: door_j = {}; return
+	grabs[i] = x; grab_t[i] = 0.10; m.reach(i, x, 1.0, 6.5)
 func exertion(a: float) -> void: stamina = maxf(stamina - a, 0.0); fatigue = minf(fatigue + a * 0.035 * burden(), 90.0); exert = minf(exert + a * 0.02, 1.0)
 func _status(dt: float) -> void:
 	var cap_s := 100.0 - fatigue * 0.6; var moving := mode == M.WALK and speed_now > 0.3; exert = move_toward(exert, 0.0, dt * 0.06)
@@ -220,13 +278,22 @@ func _where() -> void:
 func surface() -> String:
 	if water > 0.06: return "water"
 	return session.world.surface_at(global_position, room, level) if session.world else "wood"
-func _footstep(run: bool) -> void:
+## a foot (or a palm, crawling) has come down
+func _contact(i: int, k: float, travelling: bool) -> void:
+	if not local or mode != M.WALK or not is_on_floor(): return
+	var at: Vector3 = rig.mod.mv.lock[2 + i] if stance == "crawl" else rig.mod.mv.at[i]
+	if travelling and speed_now > 0.25: step_d = 0.0; _footstep(speed_now > 1.9, at)
+	elif k > 0.2 and water < 0.06 and stance == "stand": World.event("sound", {"n": "steps_" + surface(), "p": at, "db": -23.0, "pitch": randf_range(0.98, 1.10)})
+func _footstep(run: bool, at := Vector3.INF) -> void:
+	if at == Vector3.INF: at = global_position + rig.global_basis.x * (0.12 if randf() < 0.5 else -0.12)
 	var s := surface(); var db := (-3.0 if run else -10.0) + (-9.0 if stance == "crouch" else 0.0) + (-3.0 if not has("boots") else 0.0); if stance == "crawl": s = "crawl"
 	World.event("sound", {"n": "crawl_wood" if s == "crawl" else "steps_" + s, "p": global_position + Vector3.UP * 0.05, "db": db, "pitch": randf_range(0.94, 1.05)})
+	if s == "water": if session.world: session.world.splash(at, clampf(speed_now * 0.35, 0.1, 0.9) * (1.0 if water < 0.5 else 0.45))
 	if s == "wood" and randf() < 0.13 * burden(): World.event("sound", {"n": "creak", "p": global_position, "db": -16.0 + 4.0 * burden()})
 	if local: _stumble(run)
 	if session.world: session.world.footfall(self, 1.6 if run else 0.6 if stance == "crouch" else 0.45 if stance == "crawl" else 1.0)
 func _land(h: float) -> void:
+	if water > 0.1 and session.world: session.world.splash(global_position, clampf(h * 0.8, 0.3, 1.0))
 	if h < 0.25: return
 	World.event("sound", {"n": "body_land" if h > 1.6 else "steps_" + surface(), "p": global_position, "db": -4.0 if h > 1.6 else -5.0}); shake = clampf(h * 0.35, 0.1, 1.2)
 	if session.world: session.world.footfall(self, 1.0 + h * 1.6)
@@ -309,12 +376,12 @@ func _hands(dt: float) -> void:
 		else: zoom = 1.0
 	elif hand == "map" and session: session.map_hold(self, dt)
 	if hud: hud.wheels(inp, dt)
-func grab(i: int, x: Transform3D, t := 0.35) -> void: grabs[i] = x; grab_t[i] = t
-func release() -> void: grab_t = [0.0, 0.0]
+func grab(i: int, x: Transform3D, t := 0.35, kind := "", thing: Variant = null) -> void: grabs[i] = x; grab_t[i] = t; grip_kind[i] = kind; grip_on[i] = thing
+func release() -> void: grab_t = [0.0, 0.0]; grip_curl = [-1.0, -1.0]; grip_kind = ["", ""]; grip_on = [null, null]
 func _interact(dt: float) -> void:
 	set_focus(Interactable.pick(self) if aim < 0.4 or hand not in ["camera", "map"] else null)
 	if focus and inp.just("interact") and (not hud or not hud.captures()):
-		var g := focus.grip_point(self); grab(1, BodyMod.grip(g, (g - eye_pos()).normalized() + Vector3.UP * 0.2, look_dir()), 0.45)
+		var g := focus.grip_point(self); if focus is not Door: grab(1, BodyMod.grip(g, (g - eye_pos()).normalized() + Vector3.UP * 0.2, look_dir()), 0.45)
 		if focus.hold_time(self) > 0.0: hold_t = 0.0
 		else: focus.use(self)
 	if focus and focus.hold_time(self) > 0.0 and inp.down("interact"):
@@ -334,36 +401,42 @@ func _process(dt: float) -> void:
 	if cam: _view(dt, gp)
 	_lights(dt); _tools(dt)
 func _pose(dt: float, gp: Vector3) -> void:
-	var mv := speed_now > 0.25; var tgt := yaw; if mode == M.LADDER and ladder and is_instance_valid(ladder): tgt = ladder.global_rotation.y
+	var mv := speed_now > 0.25; var tgt := yaw; var m := rig.mod; var b = m.mv; var far := third or not local; if mode == M.LADDER and ladder and is_instance_valid(ladder): tgt = ladder.global_rotation.y
 	elif mode == M.CLAMBER: tgt = atan2(-clamber.f.x, -clamber.f.z) if clamber else yaw
 	elif mode == M.SEAT: tgt = body_yaw
+	var d := gp - shown_p; shown_p = gp; if d.length() < 0.6: shown_v = shown_v.lerp(Vector3(d.x, 0, d.z) / maxf(dt, 0.001), 1.0 - exp(-22.0 * dt))
 	if mode == M.WALK and mv and stance != "crawl":
-		var lv := Basis(Vector3.UP, -yaw) * Vector3(velocity.x, 0, velocity.z)
-		if lv.length() > 0.2: var an := atan2(-lv.x, -lv.z); an = wrapf(an + PI, -PI, PI) if absf(an) > PI * 0.62 else an; tgt += clampf(an, -1.05, 1.05) * (1.0 if third or not local else 0.35)
-	var off := wrapf(tgt - body_yaw, -PI, PI); var lim := 0.05 if mv or not (third or not local) else 0.32 if local else 0.9; if absf(off) > lim or mv: body_yaw = lerp_angle(body_yaw, tgt, 1.0 - exp(-(7.5 if mv else 5.0) * dt))
+		var lv := Basis(Vector3.UP, -yaw) * shown_v
+		if lv.length() > 0.2: var an := atan2(-lv.x, -lv.z); an = wrapf(an + PI, -PI, PI) if absf(an) > PI * 0.62 else an; tgt += clampf(an, -1.05, 1.05) * (1.0 if far else 0.35)
+	# standing still the feet stay put while the head and chest look round; past about fifty degrees they step round after it
+	var off := wrapf(tgt - body_yaw, -PI, PI); var busy_h := hand != "" or carry != "" or mode in [M.INSPECT, M.BUSY]
+	if far and not mv and mode in [M.WALK, M.INSPECT, M.BUSY] and stance != "crawl": turning = absf(off) > (0.03 if turning else 0.38 if aim > 0.3 or mode != M.WALK else 0.87)
+	else: turning = true
+	if turning: body_yaw = lerp_angle(body_yaw, tgt, 1.0 - exp(-(7.5 if mv else 6.0) * dt))
 	var back := Vector3(sin(body_yaw), 0, cos(body_yaw)); var push := 0.0
-	if local and not third and mirror < 0.5: push = 0.13 + 0.20 * clampf(-pitch * 1.3, 0, 1); if stance == "crouch": push += 0.10; if stance == "crawl": push = 0.42
-	rig.global_transform = Transform3D(Basis(Vector3.UP, body_yaw), gp + back * push)
-	var fatig := clampf(fatigue / 100.0, 0, 1); var v = Vector2(velocity.x, velocity.z).dot(Vector2(-sin(body_yaw), -cos(body_yaw))) if local else speed_now * net_to.get("dir", 1.0); var sg := -1.0 if v < -0.2 else 1.0
+	if local and not third and mirror < 0.5: push = 0.13 + 0.17 * clampf(-pitch * 1.3, 0, 1); if stance == "crouch": push += 0.10; if stance == "crawl": push = 0.42 if mode != M.RIDE else 0.12
+	rig.global_transform = Transform3D(Basis(Vector3.UP, body_yaw), gp + back * push); m.code_to = 0.0 if mode == M.DOWN else 1.0
+	# the clips are only needed for lying on the floor and for dancing
+	if mode == M.DOWN: rig.clip("Death01", 1.4)
+	else: rig.clip("Idle")
+	rig.tree.active = m.code < 1.0 or mode == M.DOWN or rig.emoting() or int(rig.tree.get("parameters/emote/request")) != AnimationNodeOneShot.ONE_SHOT_REQUEST_NONE
+	b.mode = {M.LADDER: "ladder", M.CLAMBER: "clamber", M.SEAT: "sit", M.RIDE: "ride", M.DOWN: "down"}.get(mode, "air" if air > 0.12 or velocity.y > 1.0 else "crawl" if stance == "crawl" else "foot"); b.crouch = stance == "crouch"; b.vel = shown_v if mode in [M.WALK, M.INSPECT] else Vector3.ZERO; b.facing_held = not far
+	b.pack = clampf((burden() - 1.0) / 1.2, 0.0, 1.0); b.tired = clampf(fatigue / 100.0, 0, 1); b.hurt = clampf((60.0 - health) / 50.0, 0, 1); b.look = Vector2(wrapf(yaw - body_yaw, -PI, PI), pitch); b.busy_hands = move_toward(b.busy_hands, 1.0 if busy_h else 0.0, dt * 3.0); b.bend = 0.20 + 0.45 * b.busy_hands if far else 0.70 if pitch > 0.0 else lerpf(0.70, 0.15, clampf(-pitch * 1.6, 0, 1))
+	var sh := shove_t > 0.0 and is_instance_valid(shoving); b.shove = move_toward(b.shove, clampf(shoving.mass / 14.0, 0.35, 1.0) if sh else 0.0, dt * 3.5); b.stoop = lerpf(b.stoop, clampf(1.0 - shoving.box.end.y, 0.0, 0.5) if sh else 0.0, 1.0 - exp(-6.0 * dt)); b.space = get_world_3d().direct_space_state
 	match mode:
-		M.LADDER: rig.clip("Climb", speed_now * 1.5)
-		M.CLAMBER: rig.clip("Clamber", 1.0 / maxf(clamber.get("d", 1.0), 0.1))
-		M.SEAT: rig.clip("Sitting_Idle")
-		M.DOWN: rig.clip("Death01", 1.4)
-		M.RIDE: rig.clip("Crouch_Idle", 0.6)
-		_:
-			if air > 0.22: rig.clip("Jump")
-			elif stance == "crawl": rig.clip("Crawl" if mv else "Crawl_Idle", speed_now / Rig.PACE.crawl * sg if mv else 0.7)
-			elif stance == "crouch": rig.clip("Crouch_Fwd" if mv else "Crouch_Idle", speed_now / Rig.PACE.crouch * sg if mv else 0.8)
-			elif speed_now > 1.9: rig.clip("Jog_Fwd", speed_now / Rig.PACE.jog)
-			elif mv: rig.clip("Walk", speed_now / Rig.PACE.walk * sg)
-			else: rig.clip("Idle", lerpf(0.8, 1.35, exert))
-	var m := rig.mod; m.pitch = pitch if mode not in [M.DOWN] else 0.0; m.aim_share = 0.55 if stance != "crawl" else 0.12; m.head_yaw = clampf(wrapf(yaw - body_yaw, -PI, PI), -1.2, 1.2); m.slump = fatig; m.limp = clampf((60.0 - health) / 50.0, 0, 1) if mv else 0.0
-	var plant := mode in [M.WALK, M.BUSY, M.INSPECT] and stance != "crawl" and air < 0.1; m.feet_on = move_toward(m.feet_on, 1.0 if plant else 0.0, dt * 5.0); m.ground = gp.y
-	if plant and (not Engine.get_process_frames() % 2):
-		var sp := get_world_3d().direct_space_state; for i in 2: var fp := rig.bone_pos(["LeftFoot", "RightFoot"][i]); var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(fp.x, gp.y + 0.45, fp.z), Vector3(fp.x, gp.y - 0.42, fp.z), 1 | 8)); m.foot[i].ok = not h.is_empty(); if h: m.foot[i].y = h.position.y; m.foot[i].n = h.normal
+		M.LADDER: if ladder and is_instance_valid(ladder): var f: Vector3 = ladder.foot(); var u: Vector3 = ladder.head() - f; var kd := String(ladder.get("kind") if ladder.get("kind") != null else ""); var sc := (u.length() + (0.35 if kd != "stand" else 0.0)) / 3.2; b.spot = {"foot": f, "up": u.normalized(), "out": ladder.global_basis.z, "first": 0.25 * sc if kd != "rope" else 0.40, "gap": 0.30 * sc if kd != "rope" else 0.30, "rope": kd == "rope"}
+		M.CLAMBER: b.spot = {"edge": clamber.edge, "f": clamber.f, "a": clamber.a, "b": clamber.b, "t": clampf(clamber.t, 0, 1), "tall": 1.0 if clamber.st == "stand" else 0.0} if clamber else {}
+		M.SEAT: b.spot = {"seat": 0.47}
+	if blob: blob.visible = air < 0.3 and mode != M.LADDER; blob.size.z = 1.7 if stance == "crawl" or mode == M.DOWN else 0.68
+	if rig.plug: rig.plug.visible = local and not third and mirror < 0.5
+	m.gaze_to = 0.0
 	for i in 2:
-		if grab_t[i] > 0.0: grab_t[i] -= dt; m.reach(i, grabs[i], 1.0, 7.0); m.curl[i] = 0.35
+		if grab_t[i] > 0.0:
+			grab_t[i] -= dt; m.reach(i, grabs[i], 1.0, 7.0); var dj: bool = not door_j.is_empty() and door_j.hand == i; m.curl[i] = grip_curl[i] if grip_curl[i] >= 0.0 else m.curl[i] if dj else 0.35; m.about(i, grip_kind[i], grip_on[i]); if mode == M.WALK and not dj and far and hand == "": m.gaze = grabs[i].origin; m.gaze_to = 0.8
+	if hud and mode == M.INSPECT and is_instance_valid(hud.ex_n) and hud.ex: _feel(hud.ex_n)
+## something picked up to look at: the fingers close on the object's own box
+func _feel(n: Node3D) -> void:
+	var bb := Kit.aabb(n); var sc := n.global_basis.get_scale(); var x := Transform3D(n.global_basis.orthonormalized(), n.global_transform * bb.get_center()); var h := bb.size * sc * 0.5; for i in 2: if grab_t[i] > 0.0: rig.mod.about(i, "sheet" if h[h.min_axis_index()] < 0.006 else "box", ["box", x, h])
 func _view(dt: float, gp: Vector3) -> void:
 	var b: float = Settings.v.bob; var mv := clampf(speed_now / 2.0, 0.0, 1.6) if is_on_floor() and mode == M.WALK else 0.0; bob += dt * (5.2 + speed_now * 1.5); var limp := clampf((60.0 - health) / 50.0, 0, 1)
 	var tired := clampf(1.0 - stamina / 60.0, 0, 1) + limp * 0.4; shake = move_toward(shake, 0.0, dt * 1.6); var br := sin(Time.get_ticks_msec() * 0.0021 * (1.0 + tired)) * (0.004 + 0.010 * tired)
@@ -371,7 +444,7 @@ func _view(dt: float, gp: Vector3) -> void:
 	var sh := Vector3(sin(shake * 41.0), cos(shake * 37.0), 0) * shake * 0.02; var bs := Basis.from_euler(Vector3(pitch + sh.x + br * 0.3, yaw + sh.y, roll + (0.5 * smoothstep(0, 1, down_t) if mode == M.DOWN else 0.0)))
 	var e := gp + Vector3.UP * eye + bs * off; var f := Vector3(-sin(yaw), 0, -cos(yaw)); if stance == "crawl": e += f * 0.10
 	cam.cull_mask = 0xFFFFF & ~(rig.own_layer if not third else 0)
-	var fv := Settings.vfov(); if third: fv *= 0.92
+	var fv := Settings.vfov(); if third: fv *= 0.80
 	if third: e = _shoulder(dt, gp, bs)
 	else: boom = 0.4
 	var ax := smoothstep(0.0, 1.0, aim)
@@ -390,12 +463,13 @@ func _view(dt: float, gp: Vector3) -> void:
 	if mirror > 0.5: var mb := Basis(Vector3.UP, mirror_dir); yaw = mirror_dir - PI + mirror_yaw; body_yaw = yaw; e = gp + Vector3.UP * 1.15 + mb.z * 2.3 - mb.x * 0.5; pitch = -0.02; bs = mb; cam.cull_mask = 0xFFFFF
 	cam.global_transform = Transform3D(bs, e); var z := lerpf(1.0, zoom * 1.25, aim) if hand == "camera" else 1.0; cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fv) * 0.5) / z)) + (2.0 if running and speed_now > 2.2 else 0.0) * b
 	cam.environment = session.world.env_for(room)
+	rim.light_energy = lerpf(rim.light_energy, (rim_k if third and room != "" else 0.0) + (0.05 + bounce.light_energy * 0.30 if bounce and (torch.visible or lamp.visible) else 0.0), dt * 3.0)      # a beam in a room always finds its way back onto whoever holds it
 	if hud: fill.light_energy = lerpf(fill.light_energy, 0.22 if hud.captures() or (hand == "map") else 0.0, dt * 6.0)
 ## close over the right shoulder. The camera travels head -> shoulder -> back, swept each step, so it never starts inside a wall.
 func _shoulder(dt: float, gp: Vector3, bs: Basis) -> Vector3:
 	var a := smoothstep(0.0, 1.0, aim); var low: float = {"stand": 0.0, "crouch": 0.10, "crawl": 0.34}[stance]; var head := gp + Vector3.UP * (eye + low); var rt := Vector3(cos(yaw), 0, -sin(yaw))
-	var side := rt * lerpf(0.44, 0.33, a) + Vector3.UP * lerpf(0.03, 0.0, a); var sh := head + side * _sweep(head, side)
-	var want := lerpf(1.22, 0.62, a); var back := bs.z * want; var free := _sweep(sh, back) * want
+	var side := rt * lerpf(0.42, 0.33, a) + Vector3.UP * lerpf(0.02, 0.0, a); var sh := head + side * _sweep(head, side)
+	var want := lerpf(0.94, 0.50, a); var back := bs.z * want; var free := _sweep(sh, back) * want
 	boom = free if free < boom else move_toward(boom, free, dt * 2.4); return sh + bs.z * boom
 func _sweep(from: Vector3, by: Vector3) -> float:      # squeezed against something already? use a thinner feeler, because a sweep ignores what it starts inside
 	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); var b := SphereShape3D.new(); q.shape = b; q.transform.origin = from; q.collision_mask = 1; q.exclude = [get_rid()]
@@ -411,22 +485,33 @@ func hold_point(gp: Vector3) -> Vector3: return gp + Vector3.UP * (eye - 0.27) +
 func _brace(dt: float) -> void:
 	var m := rig.mod; var use := [hand in ["", "flashlight"], hand == ""]; var ok := mode == M.WALK and stance != "crawl" and carry == "" and is_on_floor() and aim < 0.2; var sp := get_world_3d().direct_space_state
 	var f := -rig.global_basis.z; var rt := rig.global_basis.x; var push := inp != null and local and inp.move().length() > 0.2
+	shove_t = maxf(shove_t - dt, 0.0); door_touch = maxf(door_touch - dt, 0.0)
+	if shove_t > 0.0 and is_instance_valid(shoving) and ok and shoving.box.end.y > 0.34:
+		for i in 2:
+			if not use[i] or grab_t[i] > 0.0: continue
+			var sg := 1.0 if i == 1 else -1.0; var e = shoving.edge(rig.global_position + f * 0.2 + rt * sg * 0.17 + Vector3.UP); m.reach(i, BodyMod.grip(e - f * 0.05 + Vector3.UP * 0.035, f + Vector3.UP * 0.15, Vector3.DOWN + f * 0.3), 1.0, 5.0); m.curl[i] = 0.55; m.about(i, "bar"); braced[i] = 0.2
+		return
+	if door_touch > 0.0 and is_instance_valid(door_near) and ok:
+		var sd := signf((door_near.pivot.global_transform.affine_inverse() * global_position).z); var n := door_near.pivot.global_basis.z * sd; var at := door_near.panel(sd, eye - 0.42); var i := 0 if not use[1] or (at - global_position).dot(rt) < 0.0 else 1
+		if grab_t[i] <= 0.0 and at.distance_to(rig.global_position + Vector3.UP * (eye - 0.26)) < 0.8: m.reach(i, BodyMod.grip(at + n * 0.02 - Vector3.UP * 0.09, Vector3.UP * 0.92 - n * 0.22, -n), 1.0, 6.0); m.curl[i] = 0.12; m.about(i, "flat"); braced[i] = 0.25
 	for i in 2:
 		braced[i] = maxf(braced[i] - dt, 0.0); if not ok or not use[i] or grab_t[i] > 0.0: continue
 		var sg := 1.0 if i == 1 else -1.0; var sh := rig.global_position + Vector3.UP * (eye - 0.26) + rt * sg * 0.19; var x = null
 		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(sh, sh + f * 0.62, 1)); if h and absf(h.normal.y) < 0.35 and h.normal.dot(f) < -0.55 and (push or h.position.distance_to(sh) < 0.42): x = BodyMod.grip(h.position + h.normal * 0.025 + Vector3.UP * 0.04, Vector3.UP + rt * sg * 0.12, -h.normal)
 		if x == null and speed_now > 0.2 and not running:
 			var d := (rt * sg + f * 0.55).normalized(); h = sp.intersect_ray(PhysicsRayQueryParameters3D.create(sh, sh + d * 0.52, 1)); if h and absf(h.normal.y) < 0.35 and h.normal.dot(rt * sg) < -0.6: x = BodyMod.grip(h.position + h.normal * 0.025 - Vector3.UP * 0.10, (f + Vector3.UP * 0.8).normalized(), -h.normal)
-		if x != null: m.reach(i, x, 1.0, 4.5); m.curl[i] = 0.12; braced[i] = 0.18
+		if x != null: m.reach(i, x, 1.0, 4.5); m.curl[i] = 0.12; m.about(i, "flat"); braced[i] = 0.18
 func _lights(dt: float) -> void:
 	var vx := view_x(); lamp.visible = lamp_on and battery.lamp > 0.0; torch.visible = torch_on and battery.torch > 0.0 and hand == "flashlight"; var flick := func(b: float) -> float: return clampf(b / 0.12, 0.25, 1.0) * (1.0 if b > 0.03 or randf() > 0.1 else 0.3)
-	if lamp.visible: lamp.global_transform = Transform3D(lamp.global_basis.slerp((vx.basis * Basis(Vector3.RIGHT, -0.10)).orthonormalized(), 1.0 - exp(-22.0 * dt)).orthonormalized(), vx.origin + vx.basis.y * 0.10 - vx.basis.z * 0.10); lamp.light_energy = 3.2 * flick.call(battery.lamp)
-	if torch.visible and rig.held: torch.global_transform = Transform3D(rig.held.global_basis.orthonormalized(), rig.held.global_position - rig.held.global_basis.z.normalized() * 0.10); torch.light_energy = 14.0 * flick.call(battery.torch)
+	if lamp.visible: lamp.global_transform = Transform3D(lamp.global_basis.slerp((vx.basis * Basis(Vector3.RIGHT, -0.10)).orthonormalized(), 1.0 - exp(-22.0 * dt)).orthonormalized(), vx.origin + vx.basis.y * 0.10 - vx.basis.z * 0.10); lamp.light_energy = 3.6 * flick.call(battery.lamp)
+	if torch.visible and rig.held: torch.global_transform = Transform3D(rig.held.global_basis.orthonormalized(), rig.held.global_position - rig.held.global_basis.z.normalized() * 0.10); torch.light_energy = 17.0 * flick.call(battery.torch)
 	var src: SpotLight3D = torch if torch.visible else lamp if lamp.visible else null
 	if bounce == null: bounce = OmniLight3D.new(); bounce.top_level = true; bounce.omni_range = 5.5; bounce.omni_attenuation = 0.9; bounce.light_specular = 0.0; bounce.light_bake_mode = Light3D.BAKE_DISABLED; bounce.light_volumetric_fog_energy = 0.0; bounce.light_color = Color(1.0, 0.90, 0.76); add_child(bounce)
 	var to := 0.0
 	if src and is_inside_tree():
 		var o := src.global_position; var f := -src.global_basis.z; var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + f * 9.0, 1, [get_rid()]))
+		var wy: float = session.world.water_y if session and session.world else -INF; var tw := (wy - o.y) / f.y if f.y < -0.02 and o.y > wy else INF      # still water stops a beam as surely as a floor
+		if tw < (o.distance_to(hit.position) if hit else 9.0) and session.world.water_depth(Vector3(o.x + f.x * tw, wy - 0.05, o.z + f.z * tw)) > 0.0: hit = {"position": o + f * tw, "normal": Vector3.UP}
 		if hit: var d := o.distance_to(hit.position); var at: Vector3 = hit.position + hit.normal * minf(0.7, d * 0.4); bounce.global_position = at if bounce.light_energy < 0.01 else bounce.global_position.lerp(at, 1.0 - exp(-14.0 * dt)); to = src.light_energy * (0.040 if src == torch else 0.055) * clampf(2.4 / (d + 0.6), 0.2, 1.0)
 	bounce.light_energy = lerpf(bounce.light_energy, to, 1.0 - exp(-12.0 * dt)); bounce.visible = bounce.light_energy > 0.005
 ## Seeing where you are going. Your own light, a partner's, or a window will do; without one you feel your way, and floors like these punish that.
@@ -440,28 +525,32 @@ func _gloom(dt: float) -> void:
 func _stumble(run: bool) -> void:
 	if gloom < 0.6 or trip_t > 0.0 or stance != "stand" or room == "" or randf() > (0.16 if run else 0.045): return
 	trip_t = 9.0; velocity *= 0.2; running = false; shake = 1.0; exertion(6.0); World.event("sound", {"n": "body_land", "p": global_position, "db": -9.0}); hurt_by(randf_range(7.0, 12.0) if run else randf_range(2.0, 5.0)); Game.say(["Something on the floor. I can't see a thing.", "Shin. That was my shin.", "I need a light."].pick_random(), pid)
+## how high something has to be held to stay clear of the flood
+func _clear(y: float, gap: float) -> float: return lerpf(y, maxf(y, session.world.water_y + gap), dry) if dry > 0.0 else y
 func _tools(dt: float) -> void:
-	var m := rig.mod; var vx := view_x(); _brace(dt); var free := func(i: int) -> void: if grab_t[i] <= 0.0 and braced[i] <= 0.0: m.relax(i); m.curl[i] = 0.0
+	var deep: float = session.world.water_depth(global_position) if session.world and mode in [M.WALK, M.BUSY, M.INSPECT] else 0.0; dry = lerpf(dry, smoothstep(0.45, 0.68, deep), 1.0 - exp(-9.0 * dt)); if dry < 0.004: dry = 0.0
+	rig.mod.mv.wade = smoothstep(0.75, 1.10, deep) * dry; var up_k := 0.0 if rig.held == null and carry == "" else dry * smoothstep(0.65, 1.15, deep); rig.mod.high = [up_k, up_k]
+	var m := rig.mod; var vx := view_x(); _door_hand(dt); _brace(dt); var free := func(i: int) -> void: if grab_t[i] <= 0.0 and braced[i] <= 0.0: m.relax(i); m.curl[i] = 0.0
 	if hand == "" or rig.held == null:
-		if carry and World.things.has(carry): var t: Node3D = World.things[carry]; var c := rig.global_transform * Vector3(0, 1.05, -0.38); t.global_transform = Transform3D(Basis(Vector3.UP, body_yaw) * Basis(Vector3(0, 0, 1), PI / 2 + 0.06), c + rig.global_basis.x * 1.6); m.reach(0, BodyMod.grip(c - rig.global_basis.x * 0.28, -rig.global_basis.z, Vector3.UP)); m.reach(1, BodyMod.grip(c + rig.global_basis.x * 0.28, -rig.global_basis.z, Vector3.UP)); m.curl = [0.8, 0.8]
+		if carry and World.things.has(carry): var t: Node3D = World.things[carry]; var c := rig.global_transform * Vector3(0, 1.05, -0.38); c.y = _clear(c.y, 0.20); t.global_transform = Transform3D(Basis(Vector3.UP, body_yaw) * Basis(Vector3(0, 0, 1), PI / 2 + 0.06), c + rig.global_basis.x * 1.6); m.reach(0, BodyMod.grip(c - rig.global_basis.x * 0.28, -rig.global_basis.z, Vector3.UP)); m.reach(1, BodyMod.grip(c + rig.global_basis.x * 0.28, -rig.global_basis.z, Vector3.UP)); m.curl = [0.8, 0.8]; m.about(0, "bar"); m.about(1, "bar")
 		else: free.call(0); free.call(1)
 		return
-	var h := rig.held; var b := vx.basis; var sway := Vector3(-lean.x * 0.006, lean.y * 0.005, 0); var low := Vector3(0, 0, 0); if third or not local: low = Vector3(0, -0.04, 0.0)
-	var set_x := func(p: Vector3, bs: Basis, k := 18.0) -> void: h.global_transform = Transform3D(h.global_basis.orthonormalized().slerp((b * bs).orthonormalized(), 1.0 - exp(-k * dt)), vx * (p + sway + low))
+	var far := third or not local; var h := rig.held; var b := vx.basis; var sway := Vector3(-lean.x * 0.006, lean.y * 0.005, 0); var low := Vector3(0, 0, 0); if third or not local: low = Vector3(0, -0.04, 0.0)
+	var set_x := func(p: Vector3, bs: Basis, k := 18.0) -> void: h.global_transform = Transform3D(h.global_basis.orthonormalized().slerp((b * bs).orthonormalized(), 1.0 - exp(-k * dt)), vx * (p + sway + low)); if dry > 0.0: h.global_position.y = _clear(h.global_position.y, (0.25 + 0.10 * maxf(h.global_basis.z.normalized().y, 0.0) if hand == "flashlight" else lerpf(0.16, 0.0, smoothstep(0.0, 1.0, aim))))
 	match hand:
 		"flashlight":
-			set_x.call(Vector3(0.24, -0.25, -0.44), Basis.from_euler(Vector3(0.05, 0.06, 0))); m.reach(1, BodyMod.grip(h.global_position + h.global_basis * Vector3(0.018, -0.015, 0.085), h.global_basis * Vector3(-0.35, 0.25, -1.0), h.global_basis * Vector3(-0.75, 0.75, 0))); m.curl[1] = 1.5; free.call(0)
+			set_x.call(Vector3(0.24, -0.25, -0.44).lerp(Vector3(0.27, -0.25, -0.33) if far else Vector3(0.30, -0.25, -0.44), dry), Basis.from_euler(Vector3(0.05, 0.06, 0))); var hb := h.global_basis.orthonormalized(); m.reach(1, BodyMod.hold_at(h.global_position + hb.z * 0.035, hb * Vector3(-0.68, 0.10, -0.74), hb * Vector3(-0.42, 0.86, 0.10), 0.088, 0.036)); m.curl[1] = 1.0; m.about(1, "cyl", ["cyl", Transform3D(hb, h.global_position), Vector3(0.0145, 0, 0.08)]); free.call(0)
 		"camera":
 			var a := smoothstep(0, 1, aim); set_x.call(Vector3(0.10, -0.27, -0.36).lerp(Vector3(0.0, -0.012, -0.17), a), Basis.from_euler(Vector3(lerpf(-0.25, 0, a), 0, 0))); var ph := not has("mirrorless")
-			m.reach(1, BodyMod.grip(h.global_position + h.global_basis * Vector3(0.095, -0.02, 0.06), h.global_basis * Vector3(-0.35, 0.15, -1.0), h.global_basis * Vector3(-1, 0, 0.2))); m.reach(0, BodyMod.grip(h.global_position + h.global_basis * Vector3(-0.075, -0.075, 0.03), h.global_basis * Vector3(0.7, 0.1, -0.8), h.global_basis * Vector3(0.1, 1, 0))); m.curl = [0.9, 1.0]; h.visible = aim < 0.93 or third or not local
+			m.reach(1, BodyMod.grip(h.global_position + h.global_basis * Vector3(0.095, -0.02, 0.06), h.global_basis * Vector3(-0.35, 0.15, -1.0), h.global_basis * Vector3(-1, 0, 0.2))); m.reach(0, BodyMod.grip(h.global_position + h.global_basis * Vector3(-0.075, -0.075, 0.03), h.global_basis * Vector3(0.7, 0.1, -0.8), h.global_basis * Vector3(0.1, 1, 0))); m.curl = [0.9, 1.0]; var bx := ["box", Transform3D(h.global_basis.orthonormalized(), h.global_position), Vector3(0.036, 0.075, 0.005) if ph else Vector3(0.064, 0.041, 0.021)]; m.about(0, "box", bx); m.about(1, "box", bx); h.visible = aim < 0.93 or third or not local
 			if not h.visible: grab_t = [0.0, 0.0]; m.relax(0, 20.0); m.relax(1, 20.0)
 		"map":
 			map_up = move_toward(map_up, 0.62 if session and session.sketch.has(pid) else 0.0, dt * 2.2); var a := smoothstep(0, 1, maxf(aim, map_up))
 			if third or not local:      # held in front of the chest, facing the reader, where the camera can see over the shoulder
-				h.global_transform = Transform3D(h.global_basis.orthonormalized().slerp(Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(lerpf(0.55, 0.85, a), 0, 0)), 1.0 - exp(-12.0 * dt)), rig.global_position + Vector3.UP * (eye - lerpf(0.42, 0.28, a)) + look_flat() * lerpf(0.36, 0.42, a) + Vector3(cos(yaw), 0, -sin(yaw)) * 0.14 * a)
+				h.global_transform = Transform3D(h.global_basis.orthonormalized().slerp(Basis(Vector3.UP, yaw) * Basis.from_euler(Vector3(lerpf(0.55, 0.85, a), 0, 0)), 1.0 - exp(-12.0 * dt)), rig.global_position + Vector3.UP * (eye - lerpf(0.42, 0.28, a)) + look_flat() * lerpf(0.36, 0.42, a) + Vector3(cos(yaw), 0, -sin(yaw)) * 0.14 * a); h.global_position.y = _clear(h.global_position.y, 0.16)
 			else: set_x.call(Vector3(-0.02, -0.25, -0.42).lerp(Vector3(0.0, -0.012, -0.27), a), Basis.from_euler(Vector3(lerpf(0.75, 1.46, a), 0, 0)))
-			m.reach(0, BodyMod.grip(h.global_position + h.global_basis * Vector3(-0.165, -0.05, 0.13), h.global_basis * Vector3(0.45, 0.12, -0.85), h.global_basis * Vector3(0.2, 1, 0))); m.curl[0] = 0.8
-			if session and session.sketching(self): var pt: Vector3 = session.pencil_point(self); _pencil(h, pt); m.reach(1, BodyMod.grip(h.global_transform * (pt + Vector3(0.085, 0.075, 0.12)), h.global_basis * Vector3(-0.5, -0.45, -0.8), h.global_basis * Vector3(-0.5, -0.85, 0.1))); m.curl[1] = 1.3
+			m.reach(0, BodyMod.grip(h.global_position + h.global_basis * Vector3(-0.165, -0.045, 0.145), h.global_basis * Vector3(0.52, -0.10, -0.85), h.global_basis * Vector3(0.10, 1, -0.10))); m.curl[0] = 0.8; m.about(0, "sheet", ["box", Transform3D(h.global_basis.orthonormalized(), h.global_transform * Vector3(0, -0.003, 0)), Vector3(0.13, 0.004, 0.18)])
+			if session and session.sketching(self): var pt: Vector3 = session.pencil_point(self); _pencil(h, pt); m.reach(1, BodyMod.grip(h.global_transform * (pt + Vector3(0.085, 0.075, 0.12)), h.global_basis * Vector3(-0.5, -0.45, -0.8), h.global_basis * Vector3(-0.5, -0.85, 0.1))); m.curl[1] = 1.0; m.about(1, "pencil")
 			else: _pencil(h, null); free.call(1)
 func _pencil(h: Node3D, at: Variant) -> void:
 	var n: MeshInstance3D = h.get_node_or_null("pen")
@@ -472,7 +561,8 @@ func _pencil(h: Node3D, at: Variant) -> void:
 		n = MeshInstance3D.new(); n.name = "pen"; var c := CylinderMesh.new(); c.top_radius = 0.0036; c.bottom_radius = 0.0008; c.height = 0.15; c.radial_segments = 6; n.mesh = c; var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.62, 0.42, 0.06); mt.roughness = 0.5; n.material_override = mt; h.add_child(n)
 	var up := Vector3(0.45, 0.62, 0.62).normalized(); var x := up.cross(Vector3.FORWARD).normalized(); n.visible = true; n.transform = Transform3D(Basis(x, up, x.cross(up)), at + up * 0.076)
 # ------------------------------------------------------------------ network
-func _pack() -> Array: return [global_position, yaw, pitch, mode, stance, speed_now, hand, lamp_on, torch_on, aim, health, fatigue, air, carry, Vector2(velocity.x, velocity.z).dot(Vector2(-sin(yaw), -cos(yaw))) >= -0.2, grab_t[1] > 0.0, grabs[1].origin if grabs[1] else Vector3.ZERO, body_yaw]
+func _pack() -> Array: return [global_position, yaw, pitch, mode, stance, speed_now, hand, lamp_on, torch_on, aim, health, fatigue, air, carry, Vector2(velocity.x, velocity.z).dot(Vector2(-sin(yaw), -cos(yaw))) >= -0.2, grab_t[1] > 0.0, grabs[1].origin if grabs[1] else Vector3.ZERO, body_yaw, [_grip_out(0), _grip_out(1)], shoving.id if shove_t > 0.0 and is_instance_valid(shoving) else ""]
+func _grip_out(i: int) -> Variant: return [grabs[i], grip_kind[i], grip_on[i], rig.mod.curl[i]] if grab_t[i] > 0.0 and grabs[i] else null
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _sync(a: Array) -> void: net_to = {"p": a[0], "yaw": a[1], "pitch": a[2], "a": a, "dir": 1.0 if a[14] else -1.0}
 func _remote(dt: float) -> void:
@@ -483,10 +573,20 @@ func _remote(dt: float) -> void:
 	yaw = lerp_angle(yaw, net_to.yaw, k); pitch = lerpf(pitch, net_to.pitch, k); mode = a[3]; speed_now = lerpf(speed_now, a[5], k); lamp_on = a[7]; torch_on = a[8]; aim = a[9]; health = a[10]; fatigue = a[11]; air = a[12]; carry = a[13]; if mode == M.SEAT: body_yaw = a[17]
 	if stance != a[4]: stance = a[4]; cap.height = H[stance]; shape.position.y = cap.height * 0.5
 	if hand != a[6]: hand = a[6]; rig.hold(hand_model() if hand else "")
-	if a[15]: grab(1, BodyMod.grip(a[16], (a[16] - eye_pos()).normalized() + Vector3.UP * 0.2, look_dir()), 0.2)
+	for i in 2: if a[18][i]: grab(i, a[18][i][0], 0.2, a[18][i][1], a[18][i][2]); grip_curl[i] = a[18][i][3]
+	if a[19] and World.things.get(a[19]) is Loose: shoving = World.things[a[19]]; shove_t = 0.25
+	if mode == M.CLAMBER: _clamber_too(dt)
+	elif clamber: clamber = {}
 	if mode == M.LADDER and (ladder == null or not is_instance_valid(ladder)): ladder = session.world.nearest_ladder(global_position)
 	elif mode != M.LADDER: ladder = null
 	_where()
+## a partner's climb over an edge, worked out from where they are: the edge is found the same way they found it
+func _clamber_too(dt: float) -> void:
+	if clamber: clamber.t = minf(clamber.t + dt / clamber.d, 1.0); return
+	var f := Vector3(-sin(yaw), 0, -cos(yaw)); var o := global_position; var sp := get_world_3d().direct_space_state; var hit := {}
+	for hh in [0.55, 0.9, 1.25, 1.7]: hit = sp.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3.UP * hh, o + Vector3.UP * hh + f * 0.95, 1)); if hit: break
+	var into: Vector3 = (hit.position if hit else o + f * 0.4) + f * 0.22; var dn := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(into.x, o.y + 2.2, into.z), Vector3(into.x, o.y + 0.3, into.z), 1)); var y: float = dn.position.y if dn else o.y + 1.0
+	clamber = {"a": o, "b": Vector3(into.x, y, into.z) + f * 0.18, "edge": Vector3(into.x, y, into.z) - f * 0.22, "f": f, "t": 0.0, "d": lerpf(0.65, 1.35, clampf((y - o.y) / 2.0, 0, 1)), "st": stance}
 func emote(n: String) -> void:
 	if Net.online: _emote.rpc(n)
 	else: _emote(n)

@@ -35,7 +35,7 @@ def link(a, b, f, tag, back=None): edges.append((a, b, f, tag)); edges.append((b
 free = lambda p, h: True
 for o in S.get("openings", []):
     t = o.get("type", "door"); lk = o.get("lock", "")
-    if t in ("window", "skip", "hatch"): continue
+    if t in ("window", "skip", "hatch", "transom"): continue
     s = sides(o)
     if not s: errs.append(f"opening {o.get('id', o['at'])} does not sit between two rooms"); continue
     a, b = s; tag = o.get("id", t)

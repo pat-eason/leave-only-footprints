@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Turn raw sound takes into game-ready files.
   import_sfx.py fetch <status.json|transcript> ...   download takes listed in tools/sfx_manifest.json
-  import_sfx.py slice                                 split multi-hit takes, normalise, write game/assets/sfx
+  import_sfx.py slice [name ...]                      split multi-hit takes, normalise, write game/assets/sfx (everything, or only these)
+An entry has one "session" (one take, or many hits in it) or "takes": several sessions, each one sound
 """
 import sys, re, json, subprocess, pathlib, array, math
-R = pathlib.Path(__file__).resolve().parent.parent; RAW = R/"assets_src/sfx_raw"; OUT = R/"game/assets/sfx"; M = json.loads((R/"tools/sfx_manifest.json").read_text())
+R = pathlib.Path(__file__).resolve().parent.parent; RAW = R/"assets_src/sfx_raw"; OUT = R/"game/assets/sfx"; M = {}
+for n_, d_ in json.loads((R/"tools/sfx_manifest.json").read_text()).items():
+    if "takes" in d_: M.update({f"{n_}_{i}": {**d_, "session": t} for i, t in enumerate(d_["takes"])})
+    else: M[n_] = d_
 def fetch(files):
     RAW.mkdir(parents=True, exist_ok=True); urls = {}
     for f in files:
-        for m in re.finditer(r'https://elevenlabsusercontent\.com/[^"\\ ]*?/content_generation/(\w+)/\w+/content\.mp3\?Expires=\d+&KeyName=[^&"\\]+&Signature=[\w\-]+=*', pathlib.Path(f).read_text(errors="ignore")): urls[m[1]] = m[0]
+        for m in re.finditer(r'https://elevenlabsusercontent\.com/[^"\\ ]*?/content_generation/(\w+)/\w+/content\.mp3\?(?:response-content-disposition=[^&"\\ ]+&)?Expires=\d+&KeyName=[^&"\\]+&Signature=[\w\-]+=*', pathlib.Path(f).read_text(errors="ignore")): urls[m[1]] = m[0]
     ps = []
     for n, d in M.items():
         dst = RAW/f"{n}.mp3"
@@ -20,15 +24,16 @@ def fetch(files):
 def pcm(p, sr=44100):
     a = array.array("h"); a.frombytes(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, check=True).stdout); return a
 def wav(p, a, sr=44100): subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(sr), "-ac", "1", "-i", "-", str(p)], input=a.tobytes(), check=True)
-def slice_():
+def slice_(only=()):
     OUT.mkdir(parents=True, exist_ok=True)
-    for f in OUT.glob("*.wav"): f.unlink()
+    if not only:
+        for f in OUT.glob("*.wav"): f.unlink()
     for n, d in M.items():
         src = RAW/f"{n}.mp3"
-        if not src.exists(): continue
+        if not src.exists() or only and n not in only and re.sub(r"_\d+$", "", n) not in only: continue
         if d.get("loop"):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", f"volume={d.get('gain', 0)}dB", "-b:a", "160k", str(OUT/f"{n}.mp3")], check=True); continue
-        a = pcm(src); B = 441; env = [math.sqrt(sum(x*x for x in a[i:i+B])/B) for i in range(0, len(a)-B, B)]; pk = max(env); th = pk*d.get("th", 0.06); segs = []
+        a = pcm(src); a = a[:int(d["max"]*44100)] if "max" in d else a; B = 441; env = [math.sqrt(sum(x*x for x in a[i:i+B])/B) for i in range(0, len(a)-B, B)]; pk = max(env); th = pk*d.get("th", 0.06); segs = []
         if d.get("hits"):
             on = None; quiet = 0
             for i, e in enumerate(env + [0]*30):
@@ -49,4 +54,4 @@ def slice_():
             g = min(32767*0.80/m, 40); F = min(600, len(c)//4); c = array.array("h", (int(x*g*min(1, i/60)*min(1, (len(c)-i)/F)) for i, x in enumerate(c)))
             wav(OUT/(f"{n}_{k}.wav" if d.get("hits") else f"{n}.wav"), c); k += 1
         print(n, k, [round((e-s)/100, 2) for s, e in segs])
-if __name__ == "__main__": fetch(sys.argv[2:]) if sys.argv[1] == "fetch" else slice_()
+if __name__ == "__main__": fetch(sys.argv[2:]) if sys.argv[1] == "fetch" else slice_(sys.argv[2:])

@@ -29,18 +29,24 @@ func busy_text(_p: Player) -> String: return "Keep holding"
 func progress() -> float: return -1.0
 ## what lights up when you look at it
 func lit_nodes() -> Array:
-	var o := find_children("*", "MeshInstance3D", true, false)
+	var o: Array = find_children("*", "MeshInstance3D", true, false)
 	if o.is_empty() and get_parent() is Node3D and get_parent() is not StageWorld and get_parent().name != "Actors": o = get_parent().find_children("*", "MeshInstance3D", true, false); if get_parent() is MeshInstance3D: o.append(get_parent())
+	if o.size() > 14:      # a point in a room rather than a thing: light up only what is right there
+		var at := point(); var best: MeshInstance3D = null; var bd := 0.5
+		for m: MeshInstance3D in o:
+			if m.mesh == null or not m.is_visible_in_tree() or m.get_aabb().size.length() * m.global_basis.get_scale().x > 3.5: continue
+			var l := m.global_transform.affine_inverse() * at; var b := m.get_aabb(); var d := (m.global_transform * l.clamp(b.position, b.end)).distance_to(at) + b.size.length() * 0.05; if d < bd: bd = d; best = m
+		o = [best] if best else []
 	return o
 static var _rim: ShaderMaterial
 var _lit := []
 func light_up(on: bool) -> void:
-	for m in _lit: if is_instance_valid(m): m.material_overlay = null
+	for m in _lit: if is_instance_valid(m): m.material_overlay = m.get_meta("over") if m.has_meta("over") else null      # its dust goes back on
 	_lit = []; if not on: return
 	if _rim == null: _rim = ShaderMaterial.new(); _rim.shader = load("res://shaders/outline_mask.gdshader"); _rim.render_priority = 10; var o := ShaderMaterial.new(); o.shader = load("res://shaders/outline.gdshader"); o.render_priority = 11; _rim.next_pass = o
 	for m: MeshInstance3D in lit_nodes():
 		if m.mesh == null or not m.is_visible_in_tree(): continue
-		m.set_instance_shader_parameter("middle", m.get_aabb().get_center()); m.material_overlay = _rim; _lit.append(m)
+		m.set_instance_shader_parameter("middle", m.get_aabb().get_center()); m.set_meta("over", m.material_overlay); m.material_overlay = _rim; _lit.append(m)
 func working(_p: Player, _dt: float) -> bool: return false
 func done(_p: Player) -> void: pass
 func handle(_a: String, _args: Dictionary, _pid: int) -> Dictionary: return {}
@@ -57,7 +63,7 @@ static func pick(p: Player) -> Interactable:
 		if not t.is_visible_in_tree(): continue
 		var pt := t.point(); var L := pt.distance_to(body); if L > t.reach + (0.35 if p.third else 0.0): continue
 		var v = pt - o; var lv := maxf(v.length(), 0.05); var off = v.angle_to(d); var allow := slack + atan(t.spread / lv); if off > allow: continue
-		var s = off / allow + L * 0.22 - (0.22 if t == p.focus else 0.0); if s >= bs or (t.verb(p) == "" and t.alt_verb(p) == ""): continue
+		var s = off / allow + L * 0.22 - (0.08 if t == p.focus else 0.0); if s >= bs or (t.verb(p) == "" and t.alt_verb(p) == ""): continue
 		if not t.seen_from(sp, body): continue
 		best = t; bs = s
 	return best

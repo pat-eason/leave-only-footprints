@@ -48,7 +48,7 @@ func handle(a: String, args: Dictionary, _pid: int) -> Dictionary:
 	stress += float(args.d); return {"broken": true} if stress > 1.0 else {"s": stress}
 func apply_state(s: Dictionary, _patch: Dictionary, instant: bool) -> void:
 	if not s.get("broken", false) or broken: return
-	broken = true; top.visible = false; body.collision_layer = 0; var n := Node3D.new(); add_child(n); var g := Geo.new(); b.collapse_dressing(g, n, q, y); g.commit(n, "edge")
+	broken = true; top.visible = false; body.collision_layer = 0; var n := Node3D.new(); add_child(n); var g := Geo.new(); b.collapse_dressing(g, n, q, y, true); g.commit(n, "edge")
 	if instant: return
 	Sfx.at("floor_break", Vector3((q[0] + q[2]) * .5, y, (q[1] + q[3]) * .5), 3.0); dust.amount = 200; dust.restart()
 	for i in 9: var p := RigidBody3D.new(); p.collision_layer = 0; p.collision_mask = 1; p.mass = 1.5; var m := Kit.inst("plank_broken_%d" % (i % 3)); p.add_child(m); var c := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(.8, .03, .13); c.shape = bx; p.add_child(c); add_child(p); p.global_position = Vector3(randf_range(q[0], q[2]), y - .2, randf_range(q[1], q[3])); p.rotation = Vector3(randf() * .6, randf() * TAU, randf() * .6); p.angular_velocity = Vector3(randf() * 3, 0, randf() * 3)

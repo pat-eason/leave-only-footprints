@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://07hcppj65jj7"
-path.s3tc="res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.s3tc.ctex"
-path.etc2="res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.etc2.ctex"
+path.bptc="res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.bptc.ctex"
+path.astc="res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/models/GothicCabinet_01/textures/GothicCabinet_01_diff_2k.jpg"
-dest_files=["res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.s3tc.ctex", "res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.etc2.ctex"]
+dest_files=["res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.bptc.ctex", "res://.godot/imported/GothicCabinet_01_diff_2k.jpg-1fdee64252730585535bdcb9962b733c.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

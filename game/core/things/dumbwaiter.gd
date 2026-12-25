@@ -2,6 +2,8 @@ class_name Dumbwaiter
 extends Interactable
 ## One car, one rope, three hatches. Rides one person; the rope is hauled from the kitchen or, if you are light, from inside.
 var car: Node3D
+var wheel: Node3D
+const FALL := 0.1535   # wheel radius: how far each side of the rope hangs from the middle
 var ys := []          # car floor height per stop
 var pos := 1.0        # smoothed position in stops
 var snd: AudioStreamPlayer3D
@@ -23,8 +25,8 @@ class Hatch extends Interactable:
 const LIGHT := 6.5
 func build(wd: Node, d: Dictionary) -> Dumbwaiter:
 	ys = d.ys; position = Vector3(d.rope[0], d.rope[1], d.rope[2]); rotation.y = deg_to_rad(float(d.get("yaw", 0))); spread = 0.26; car = Kit.inst("dumbwaiter_car"); wd.builder.actors.add_child(car); car.global_position = Vector3(d.at[0], ys[1], d.at[1]); car.rotation.y = deg_to_rad(float(d.get("car_yaw", 0)))
-	var g := Geo.new(); for x in [-0.03, 0.03]: g.box(Mats.get_mat("rope"), Transform3D(Basis(), Vector3(x, 0.2, 0.05)), Vector3(0.018, 2.2, 0.018))
-	g.box(Mats.get_mat("iron"), Transform3D(Basis(), Vector3(0, 1.25, 0.03)), Vector3(0.14, 0.2, 0.06)); g.commit(self, "rope", false); setup(wd, d.id, d); snd = Sfx.loop3d("pulley_loop", car, -4.0)
+	for n in ["dw_rope", "dw_hanger", "dw_sheave"]: var k := Kit.inst(n); add_child(k); k.position = {"dw_rope": Vector3.ZERO, "dw_hanger": Vector3(0, 1.25, 0), "dw_sheave": Vector3(0, 1.25, 0.05)}[n]; wheel = k      # an endless rope over a grooved wheel; the last one turns
+	setup(wd, d.id, d); snd = Sfx.loop3d("pulley_loop", car, -4.0)
 	for i in d.hatches.size(): var h := Hatch.new(); h.dw = self; h.stop = i; h.world = wd; h.spread = 0.42; wd.builder.actors.add_child(h); var x: Transform3D = d.hatches[i]; h.global_transform = Transform3D(x.basis, x * Vector3(0, 0.45, 0)); hatches.append(h)
 	return self
 func rider() -> int: return int(st().get("rider", 0))
@@ -35,7 +37,7 @@ func progress() -> float: return clampf(pos / 2.0, 0.0, 1.0)
 func lit_nodes() -> Array: return find_children("*", "MeshInstance3D", true, false)
 func use(p: Player) -> void: p.start_busy(self)
 func working(p: Player, dt: float) -> bool:
-	var ph := Time.get_ticks_msec() * 0.004; for i in 2: p.grab(i, BodyMod.grip(global_transform * Vector3(0.0, 0.25 + 0.22 * sin(ph + i * PI), 0.09), -global_basis.z + Vector3.UP * 0.7, global_basis.x * (-1.0 if i == 1 else 1.0)), 0.2)
+	var ph := Time.get_ticks_msec() * 0.004; for i in 2: p.grab(i, BodyMod.grip(global_transform * Vector3(FALL, 0.25 + 0.22 * sin(ph + i * PI), 0.085), -global_basis.z + Vector3.UP * 0.7, global_basis.x * (-1.0 if i == 1 else 1.0)), 0.2)
 	p.exertion(dt * (3.0 if rider() else 1.0) * p.burden() * (0.7 if p.has("gloves") else 1.0)); acc += dt; if acc > 0.2: World.act(id, "haul", {"d": acc}, p.pid); acc = 0.0
 	return p.stamina > 1.0
 func done(p: Player) -> void: World.act(id, "rest", {}, p.pid)
@@ -58,7 +60,7 @@ func handle(a: String, args: Dictionary, pid: int) -> Dictionary:
 			return o
 	return {}
 func _physics_process(dt: float) -> void:
-	var at := float(st().get("at", 1.0)); var was := pos; pos = move_toward(pos, at, dt * (0.32 if rider() else 0.7)); var i := int(clampf(floorf(pos), 0, 1)); car.global_position.y = lerpf(ys[i], ys[i + 1], pos - i); var mv := absf(pos - was) > 0.0005
+	var at := float(st().get("at", 1.0)); var was := pos; pos = move_toward(pos, at, dt * (0.32 if rider() else 0.7)); var i := int(clampf(floorf(pos), 0, 1)); var y0 := car.global_position.y; car.global_position.y = lerpf(ys[i], ys[i + 1], pos - i); wheel.rotation.z -= (car.global_position.y - y0) / FALL; var mv := absf(pos - was) > 0.0005
 	if mv and not snd.playing: snd.play()
 	elif not mv and snd.playing: snd.stop()
 	for p in world.players():

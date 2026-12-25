@@ -42,6 +42,6 @@ static func skin(n: Node3D, d: Dictionary) -> void:
 	d["pw"] = pw; d["ph"] = ph; var q := MeshInstance3D.new(); q.mesh = sheet_mesh(pw, ph, 0.006 if model == "paper" else 0.0006); var m := mat(); m.albedo_color = Color(0.72, 0.65, 0.50); q.material_override = m; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	if model == "paper" and n is MeshInstance3D: n.mesh = null
 	q.position = Vector3(b.get_center().x / n.scale.x, (b.end.y / n.scale.y + 0.0012) if model != "paper" else 0.001, b.get_center().z / n.scale.z); n.add_child(q)
-	var set_t := func(t: Texture2D) -> void: if is_instance_valid(q): m.albedo_texture = t; m.albedo_color = Color(0.88, 0.86, 0.82)
+	var set_t := func(t: Texture2D) -> void: if is_instance_valid(q): m.albedo_texture = t; m.albedo_color = Color(0.88, 0.86, 0.82); var on := q.material_override as ShaderMaterial; if on: on.set_shader_parameter("alb_t", t); on.set_shader_parameter("col", m.albedo_color)      # the page is written a moment after the room is dressed
 	if d.has("art"): set_t.call(load("res://assets/generated/%s.png" % d.art)); m.albedo_color = Color(0.80, 0.74, 0.62)
 	else: texture(d, set_t)

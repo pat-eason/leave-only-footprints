@@ -37,6 +37,12 @@ Prompts on screen follow whichever you touched last.
 
 **Light.** Rooms away from the windows are dark. Without a lamp you trip, and you can't draw or photograph.
 
+**Moving things.** Walk into a chair, box or barrel and it gives way; lean on it for longer to shove it aside. Where you leave it is saved.
+
+**Water.** You can wade in up to your shoulders and no further.
+
+**You.** The lockers in the garage hold the wardrobe: eight faces with sliders, hair, clothes, boots and a cap.
+
 **Two players.** Split screen: "Two on this screen" (needs a controller). Online: one person hosts, the other joins by address or picks the game from the local network list. Over the internet the host has to forward UDP port 27611.
 
 ## Where things are
@@ -57,10 +63,12 @@ Prompts on screen follow whichever you touched last.
 tools/playall.sh /tmp/lof
 ```
 
-runs scripted playthroughs without a window (doors, keys, crank, cellar, dumbwaiter, attic, padlock, lamp, rotten floors, co-op, saves, controller, solo gear, yard, third-person camera, van, furniture overlaps, lifted objects). `TIER=medium RES=1920x1080 GI=1 tools/play.sh perf /tmp/lof` measures frame time.
+runs scripted playthroughs without a window (doors, keys, crank, cellar, dumbwaiter, attic, padlock, lamp, rotten floors, co-op, saves, controller, solo gear, yard, third-person camera, van, furniture overlaps, lifted objects, acoustics, pushing, wading, walking). Three more need a window: `tools/play.sh map`, `garage` and `people`, each followed by a folder for its pictures. `TIER=medium RES=1920x1080 GI=1 tools/play.sh perf /tmp/lof` measures frame time.
 
 ```bash
 python3 tools/stage_check.py ashby
 ```
 
 checks a location's files and proves its rooms can be reached.
+
+After changing a building or what stands in it, retrace its daylight with `tools/bake_light.sh ashby` (needs [Blender](https://www.blender.org) 5.3). Until you do, the game says the baked light is out of date and falls back to a rougher look.

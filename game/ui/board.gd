@@ -79,6 +79,7 @@ func go(k: String) -> void:
 	kind = k; if pl: pl.mirror = 0.0
 	_build()
 func _input(e: InputEvent) -> void:
+	if kind == "wardrobe": for q in [["pack", -1], ["emote", 1]]: if _pressed(e, q[0]): get_viewport().set_input_as_handled(); Sfx.ui("dial_click", -14.0); _tab(tab + q[1]); return
 	if e.is_action_pressed("ui_cancel") or (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_TAB) or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_START, JOY_BUTTON_BACK]):
 		get_viewport().set_input_as_handled(); if kind == "settings" and ses == null: close()
 		elif kind in ["album", "settings"]: go("pause" if kind == "settings" else "notes")
@@ -140,15 +141,84 @@ static func settings_into(b: Board) -> void:
 	var h := b.note("", 0.6, v); var s := "Controls\n"; for a in [["Move", "WASD", "Left stick"], ["Run", "Hold Shift", "Click L3 to start and stop"]]: s += "%s: %s  ·  %s\n" % a
 	for a in ["interact", "alt", "jump", "crouch", "crawl", "use", "raise", "pack", "emote", "headlamp", "flashlight", "camera", "map", "view", "notes", "pause"]: s += "%s: %s  ·  %s\n" % [{"alt": "Second action", "jump": "Climb / jump", "use": "Shoot / draw", "raise": "Raise camera or plan", "pack": "Pack wheel (hold)", "emote": "Emote wheel (hold)", "view": "First / third person", "notes": "Field notes"}.get(a, a.capitalize()), Settings.label(a, false), Settings.label(a, true)]
 	h.text = s
+# the locker: tabs along the top (shoulder buttons step through them), a camera of its own that comes close for the face, and a light to judge yourself by
+const TABS := ["Face", "Hair", "Body", "Clothes", "Gear"]
+var tab := 0
+var lk := {}              # the look being changed
+var late := 0.0           # a slider was moved: seconds until it is saved and sent
+var lcam: Camera3D
+var near_ := 1.0          # 1 at the face, 0 the whole person
+var light := 0
 func _p_wardrobe() -> void:
-	if pl.mirror < 0.5: pl.face_mirror()
-	pl.set_hand("") if pl.hand else null; var i := Game.info(pid); var k: Dictionary = i.look; var l: Dictionary = i["load"]; title("Locker", "Clothes and what you wear. The pack is on the bench.")
-	var v := scroll(); var set_l := func(key: String, x) -> void: var d: Dictionary = Game.info(pid).look.duplicate(true); d[key] = x; Game.edit(pid, "look", d); _weigh()
-	var set_g := func(key: String, x: String) -> void: var d: Dictionary = Game.info(pid)["load"].duplicate(true); d[key] = x; Game.edit(pid, "load", d); _weigh()
-	pick("Body", ["Masculine", "Feminine"], 0 if k.sex == "male" else 1, func(x): set_l.call("sex", ["male", "female"][x]), v); pick("Skin", ["1", "2", "3", "4", "5"], int(k.skin), func(x): set_l.call("skin", x), v); pick("Hair", ["Short", "Medium", "Tied back"], int(k.hair) % 3, func(x): set_l.call("hair", x), v); pick("Hair colour", ["Black", "Brown", "Fair", "Red", "Grey"], int(k.hair_col), func(x): set_l.call("hair_col", x), v)
-	var os := ["jacket", "sweater", "workshirt"]; pick("Clothes", ["Field jacket", "Sweater", "Work shirt"], maxi(os.find(k.outfit), 0), func(x): set_l.call("outfit", os[x]); Sfx.ui("cloth"), v); pick("Colour", ["Plain", "Moss", "Rust", "Blue", "Charcoal", "Straw"], int(k.tint), func(x): set_l.call("tint", x), v)
-	for s in [["Head", "hat", ["", "beanie", "hard_hat"]], ["Lamp", "lamp", ["", "headlamp"]], ["Face", "face", ["", "respirator"]], ["Feet", "feet", ["trainers", "boots"]], ["Hands", "hands", ["", "gloves"]]]: pick(s[0], s[2].map(func(g): return "%s, %.1f kg" % [Game.GEAR[g].name, Game.GEAR[g].kg] if g else "Nothing"), maxi(s[2].find(l.get(s[1], "")), 0), func(x): set_g.call(s[1], s[2][x]), v)
-	slide("Turn", -3.0, 3.0, 0.0, func(x): pl.mirror_yaw = x, v); status = note("", 0.95); _weigh(); btn("Done", close)
+	if pl.mirror < 0.5: pl.face_mirror(); _clear_view()
+	if pl.hand: pl.set_hand("")
+	_keep(); lk = Looks.fix(Game.info(pid).look); var l: Dictionary = Game.info(pid)["load"]; title("Locker"); var h := row(); h.add_theme_constant_override("separation", 0)
+	for i in TABS.size(): var b := btn(TABS[i], _tab.bind(i), h); b.add_theme_font_size_override("font_size", 19); b.modulate.a = 1.0 if i == tab else 0.55; if i == tab: b.add_theme_color_override("font_color", RED)
+	var gl := GlyphBar.make([["pack", "Page back"], ["emote", "Next page"]]); add_child(gl); gl.anchor_top = 1.0; gl.anchor_bottom = 1.0; gl.offset_left = box.offset_left + 262.0; gl.offset_right = box.offset_right + 60.0; gl.offset_top = -56.0; gl.offset_bottom = -20.0; var v := scroll(); var n := func(t: Array) -> Array: return Looks.names(t)
+	match tab:
+		0:
+			pick("Face", range(1, 9), lk.face, _wear.bind("face"), v); slide("Skin tone", -1, 1, lk.tone, _mould.bind("tone"), v); pick("Eyes", n.call(Looks.IRIS), lk.iris, _wear.bind("iris"), v)
+			for q in Looks.SLIDES: slide(q[1], -1, 1, float(lk.sl.get(q[0], 0.0)), func(x): lk.sl[q[0]] = x; _moved(), v)
+			btn("Even out the face", func(): lk.sl = {}; _wear(lk.face, "face"); _build(), v)
+		1:
+			pick("Hair", n.call(Looks.HAIR), Looks.ids(Looks.HAIR).find(lk.hs), func(x): _wear(Looks.HAIR[x][0], "hs"), v); pick("Colour", n.call(Looks.HAIR_COL), lk.hc, _wear.bind("hc"), v); slide("Grey", 0, 1, lk.grey, _mould.bind("grey"), v)
+			slide("Beard", 0, 1, lk.beard, _mould.bind("beard"), v); pick("Eyebrows", Looks.BROWS, lk.brow, _wear.bind("brow"), v); slide("Brow fullness", -1, 1, lk.browfill, _mould.bind("browfill"), v)
+		2:
+			pick("Body", ["Masculine", "Feminine"], 0 if lk.sex == "male" else 1, func(x): _wear(["male", "female"][x], "sex"), v); slide("Height", -1, 1, lk.height, _mould.bind("height"), v); slide("Build", -1, 1, lk.build, _mould.bind("build"), v); slide("Muscle", 0, 1, lk.muscle, _mould.bind("muscle"), v)
+		3:
+			pick("Top", n.call(Looks.TOPS), Looks.ids(Looks.TOPS).find(lk.top), func(x): Sfx.ui("cloth"); _wear(Looks.TOPS[x][0], "top"), v); pick("Top colour", n.call(Looks.CLOTH), lk.topc, _wear.bind("topc"), v)
+			pick("Trousers", n.call(Looks.LEGS), Looks.ids(Looks.LEGS).find(lk.legs), func(x): Sfx.ui("cloth"); _wear(Looks.LEGS[x][0], "legs"), v); pick("Trouser colour", n.call(Looks.DENIM), lk.legc, _wear.bind("legc"), v)
+			pick("Footwear", n.call(Looks.shoes(l)), lk.shoe, _wear.bind("shoe"), v); pick("Leather", n.call(Looks.LEATHER), lk.shoec, _wear.bind("shoec"), v); slide("Wear and dirt", 0, 1, lk.dirt, _mould.bind("dirt"), v)
+		4:
+			var hats := ["", "cap", "beanie", "hard_hat"]; pick("Head", ["Nothing", "Flat cap"] + hats.slice(2).map(_gear), hats.find("cap" if l.get("hat", "") == "" and lk.cap else l.get("hat", "")), func(x): lk.cap = int(x == 1); _keep(true); _gear_on("hat", hats[x] if x > 1 else ""), v); pick("Hat colour", n.call(Looks.CLOTH), lk.capc, _wear.bind("capc"), v)
+			for s in [["Lamp", "lamp", ["", "headlamp"]], ["Mask", "face", ["", "respirator"]], ["Feet", "feet", ["trainers", "boots"]], ["Hands", "hands", ["", "gloves"]]]: pick(s[0], s[2].map(_gear), maxi(s[2].find(l.get(s[1], "")), 0), func(x): _gear_on(s[1], s[2][x]), v)
+	slide("Turn", -3.0, 3.0, pl.mirror_yaw, func(x): pl.mirror_yaw = x); pick("Light", ["As it is", "Soft daylight", "Torch in the dark"], light, func(x): light = x; _lamp())
+	h = row(); btn("Surprise me", func(): lk = Looks.surprise(); _keep(true); _build(), h); btn("Done", close, h); status = note("", 0.95); _weigh()
+	if lcam == null: lcam = Camera3D.new(); lcam.near = 0.03; ses.cam_parent(pid).add_child(lcam); tree_exiting.connect(_leave); near_ = 1.0 if tab < 2 else 0.0; _aim(1.0)
+	_lamp(); lcam.current = true; for i in 3: await get_tree().process_frame
+	if is_inside_tree() and is_instance_valid(v): var b := _first(v); if b: b.grab_focus()
+## the game's own buttons, which are not in the engine's action list
+func _pressed(e: InputEvent, a: String) -> bool: return e.is_pressed() and not e.is_echo() and (e is InputEventJoypadButton and e.button_index in Settings.ACT[a][2] or e is InputEventKey and e.physical_keycode in Settings.ACT[a][0])
+## stand where nothing hides the feet: the direction in which head, hips, hands and feet can all be seen from furthest off, the player's own choice first
+func _clear_view() -> void:
+	var sp := pl.get_world_3d().direct_space_state; var best := -1.0; var to := pl.mirror_dir
+	for i in 16:
+		var a := pl.mirror_dir + i * TAU / 16.0; var b := Basis(Vector3.UP, a); var eye := pl.global_position + Vector3.UP * 0.95 + b.z * 2.6 - b.x * 0.5; var s := 0.15 if i == 0 else 0.0
+		for q in [Vector3(0, 1.6, 0), Vector3(-0.4, 0.9, 0), Vector3(0.4, 0.9, 0), Vector3(-0.3, 0.15, 0), Vector3(0.3, 0.15, 0)]:
+			var o = pl.global_position + b * q; var r := PhysicsRayQueryParameters3D.create(o, eye, 0xFFFFFFFF); r.exclude = [pl.get_rid()]; var h := sp.intersect_ray(r); s += 1.0 if h.is_empty() else o.distance_to(h.position) / o.distance_to(eye) * 0.6
+		if s > best: best = s; to = a
+	pl.mirror_dir = to
+func _gear(g: String) -> String: return "%s, %.1f kg" % [Game.GEAR[g].name, Game.GEAR[g].kg] if g else "Nothing"
+func _gear_on(key: String, x: String) -> void: var d: Dictionary = Game.info(pid)["load"].duplicate(true); d[key] = x; Game.edit(pid, "load", d); _weigh()
+func _tab(i: int) -> void: tab = posmod(i, TABS.size()); _build()
+## a choice that needs dressing again, and one that only bends or tints what is worn
+func _wear(x, key: String) -> void: lk[key] = x; _keep(true); _weigh()
+func _mould(x: float, key: String) -> void: lk[key] = x; _moved()
+func _moved() -> void: pl.rig.touch(lk); late = 0.35
+func _keep(dress := false) -> void:
+	if lk.is_empty() or late <= 0.0 and not dress: return
+	late = 0.0; var d := Looks.fix(lk)
+	if not dress: pl.info.look = d.duplicate(true); pl.rig.wear(pl.info["load"])      # already looks like this, no need to dress again
+	Game.edit(pid, "look", d)
+func _lamp() -> void:
+	for c in lcam.get_children(): c.queue_free()
+	var a: CameraAttributes = pl.cam.attributes; lcam.environment = pl.cam.environment
+	if light == 2 and a: a = a.duplicate(); a.exposure_multiplier *= 0.10; if a is CameraAttributesPractical: a.auto_exposure_enabled = false
+	lcam.attributes = a; if light == 0: return
+	var s := SpotLight3D.new(); s.spot_range = 7.0; s.shadow_enabled = true; s.spot_angle = 42.0 if light == 1 else 20.0; s.light_size = 0.05 if light == 1 else 0.02; s.light_specular = 0.15 if light == 1 else 0.6; s.light_energy = 1.3 if light == 1 else 30.0; s.light_color = Color(0.95, 0.97, 1.0) if light == 1 else Color(1, 0.95, 0.86); lcam.add_child(s); s.position = Vector3(-0.7, 0.55, 0.1) if light == 1 else Vector3(0.25, -0.12, 0.0); s.rotation = Vector3(-0.35, -0.45, 0) if light == 1 else Vector3(0.02, 0.05, 0)
+## the panel covers the left of the picture, so the person is kept in the middle of what is left
+func _aim(k: float) -> void:
+	near_ = lerpf(near_, 1.0 if tab < 2 else 0.0, k); var b := Basis(Vector3.UP, pl.mirror_dir); var r := pl.rig; if r.sk == null: return
+	var e := (r.bone_pos("LeftEye") + r.bone_pos("RightEye")) * 0.5; var g := pl.global_position; var t := g.lerp(Vector3(g.x, e.y - 0.045, g.z), near_) + Vector3.UP * lerpf(0.92, 0.0, near_); var s := smoothstep(0.0, 1.0, near_); var d := lerpf(2.55, 0.95, s)
+	lcam.fov = lerpf(46.0, 30.0, s); var half := d * tan(deg_to_rad(lcam.fov * 0.5)) * get_viewport_rect().size.aspect(); lcam.global_transform = Transform3D(b, t + b.z * d - b.x * half * 0.30)
+func _process(dt: float) -> void:
+	if kind != "wardrobe" or lcam == null: return
+	if late > 0.0: late -= dt; if late <= 0.0: late = 0.001; _keep()
+	_aim(1.0 - exp(-7.0 * dt))
+func _leave() -> void:
+	if is_instance_valid(lcam): lcam.queue_free(); lcam = null
+	if is_instance_valid(pl) and pl.cam: pl.cam.current = true
+	if late > 0.0 and not lk.is_empty(): Game.edit.call_deferred(pid, "look", Looks.fix(lk)); late = 0.0
 func _weigh() -> void:
 	var i := Game.info(pid); var kg := Game.weight(i["load"], i.look); var b := Game.pack_bulk(i["load"]); _say("%.1f kg carried, pack %d%% full. %s" % [kg, int(b / Game.PACK_ROOM * 100.0), feel(kg)])
 static func feel(kg: float) -> String: return "Light on your feet." if kg < 6.0 else "Comfortable." if kg < 9.0 else "You'll feel the stairs." if kg < 13.0 else "Tiring, and rotten floors will notice." if kg < 17.0 else "Too much for an old house. Expect to go through something."

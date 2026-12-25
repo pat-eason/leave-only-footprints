@@ -8,7 +8,7 @@
 "spawn":[[4.4,4.6,0],[3.6,4.4,0]],
 "spawn_yaw":8,
 "styles":{
-"garage":{"wall":{"tex":"plywood","size":2.4,"tint":[0.86,0.72,0.56],"decay":0.0},"wall_solid":"wood_beam","floor":{"tex":"garage_floor","size":3.2,"tint":[0.6,0.58,0.55],"dust":0.12,"rubble":0.0},"trim":"wood_beam","base":0.0,"beams":true,"joist_axis":"x","surface":"stone"}
+"garage":{"wall":{"tex":"plywood","size":2.4,"tint":[0.86,0.72,0.56],"decay":0.0},"wall_solid":"barn_boards","floor":{"tex":"garage_floor","size":3.2,"tint":[0.6,0.58,0.55],"dust":0.12,"rubble":0.0},"trim":"wood_beam","base":0.0,"beams":true,"joist_axis":"x","surface":"stone"}
 },
 "rooms":[
 {"id":"garage","name":"Garage","level":"first","rect":[0,0,10,7.5],"style":"garage","clean":true}
@@ -16,7 +16,7 @@
 "openings":[
 {"type":"window","level":"first","at":[0,5.4],"w":1.2,"h":0.9,"sill":1.4,"lights":[3,2]}
 ],
-"light":{"sky":"kloofendal_overcast_puresky","sky_energy":0.035,"sky_tint":[0.45,0.6,1],"sun":[-20,60,0],"exposure":0.4,"dust":0.01,"ambient":[0.55,0.62,0.85,0.035]},
+"light":{"sat":0.74,"sky":"kloofendal_overcast_puresky","sky_energy":0.035,"sky_tint":[0.45,0.6,1],"sun":[-20,60,0],"exposure":0.4,"dust":0.01,"ambient":[0.55,0.62,0.85,0.035]},
 "gi":{"size":[11,4,8.5],"at":[5,1.5,3.75],"interior":true},
 "prep":{"shelf":[[1.0,1.14,0.36],[1.42,1.14,0.36],[1.8399999999999999,1.14,0.36],[2.26,1.14,0.36],[1.0,1.64,0.36],[1.42,1.64,0.36],[1.8399999999999999,1.64,0.36],[2.26,1.64,0.36],[1.0,0.64,0.36],[1.42,0.64,0.36],[1.8399999999999999,0.64,0.36],[2.26,0.64,0.36],[1.0,0.14,0.36],[1.42,0.14,0.36],[1.8399999999999999,0.14,0.36],[2.26,0.14,0.36]],"bench":[[3.35,0.925,0.28],[4.55,0.925,0.28]],"scale":[2.6,0.056,1.98,0],"labels":[["Gear",1.62,2.02,0.45],["Your pack",3.78,1.18,0.45],["Clothes",0.55,2.08,3.0],["Plan the trip",7.0,2.42,0.16],["The van",6.62,1.72,3.1]]}
 }

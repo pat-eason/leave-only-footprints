@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://corhajbdu3i0p"
+path="res://.godot/imported/ripple.glsl-dda4d6d0cabffb267b9d21b9ff120ae4.res"
+
+[deps]
+
+source_file="res://shaders/ripple.glsl"
+dest_files=["res://.godot/imported/ripple.glsl-dda4d6d0cabffb267b9d21b9ff120ae4.res"]
+
+[params]
+

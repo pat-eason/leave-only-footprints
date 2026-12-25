@@ -22,6 +22,9 @@ var wheel_items := []
 var ex: Examine
 var ex_n: Node3D
 var ex_b := Basis()
+var ex_hand := Quaternion.IDENTITY
+var ex_help := 0.0
+var ex_turn_v := 0.0      # how fast it is being turned, radians a second
 var ex_t := 0.0
 var ex_fit := 1.0
 var ex_zoom := 0.0
@@ -116,11 +119,11 @@ func _use_item(g: String) -> void:
 		"wedge": _toast("Lift something that won't stay up, then press %s to kick the wedge under." % p.inp.glyph("alt"), p.pid)
 # ------------------------------------------------------------ handling objects
 func inspect(e: Examine) -> void:
-	p.set_focus(null); lift_t = 0.0; ex = e; ex_n = e.node; ex_home = ex_n.global_transform; ex_t = 0.0; ex_out = false; ex_zoom = 0.0; ex_turn = 0.0; ex_text = false; var b := Kit.aabb(ex_n); ex_size = maxf(b.size.length() * ex_n.global_basis.get_scale().x, 0.06); p.set_hand("") if p.hand else null; p.mode = Player.M.INSPECT; p.stance = p.stance
+	p.set_focus(null); lift_t = 0.0; ex = e; ex_n = e.node; ex_home = ex_n.global_transform; ex_t = 0.0; ex_out = false; ex_hand = Quaternion.IDENTITY; ex_help = 0.0; ex_zoom = 0.0; ex_turn = 0.0; ex_text = false; var b := Kit.aabb(ex_n); ex_size = maxf(b.size.length() * ex_n.global_basis.get_scale().x, 0.06); p.set_hand("") if p.hand else null; p.mode = Player.M.INSPECT; p.stance = p.stance
 	var flat: bool = e.def.has("text") or e.def.has("art"); ex_b = Basis.from_euler(Vector3(deg_to_rad(82.0 if flat else 18.0), 0.0 if flat else 0.5, 0)); Sfx.at("paper" if flat else "pickup", e.global_position, -6.0); if p.cam.attributes: p.cam.attributes.dof_blur_far_enabled = true; p.cam.attributes.dof_blur_far_distance = 0.9; p.cam.attributes.dof_blur_far_transition = 0.7; p.cam.attributes.dof_blur_amount = 0.06
 	Game.hint("inspect", "Turn it over in your hands. %s puts it back where it was." % p.inp.glyph("interact"), p.pid)
 func _inspecting(inp: PInput, dt: float) -> void:
-	var l := inp.look(dt) * 1.7; ex_b = Basis(Vector3.UP, l.x) * Basis(Vector3.RIGHT, l.y) * ex_b; ex_turn += l.length()
+	var l := inp.look(dt) * 1.7; ex_b = Basis(Vector3.UP, l.x) * Basis(Vector3.RIGHT, l.y) * ex_b; ex_turn += l.length(); ex_turn_v = lerpf(ex_turn_v, l.length() / maxf(dt, 0.001), 0.2)
 	var mv := inp.move(); ex_zoom = clampf(ex_zoom - mv.y * dt * 1.3 + (0.12 if inp.just("zoom_in") else -0.12 if inp.just("zoom_out") else 0.0), 0.0, 1.0); if inp.just("alt") and ex.def.has("text"): ex_text = not ex_text
 	if ex.def.has("gives") and not ex.st().get("found", false) and ex_turn > 1.6 and ex_t > 1.0: World.act(ex.id, "found", {}, p.pid); World.event("sound", {"n": "key_turn", "p": p.eye_pos(), "db": -10.0}); _toast(ex.def.get("found_say", "Something slides out into your palm."), p.pid)
 	if (inp.just("interact") or inp.just("crouch") or inp.just("pause")) and ex_t > 0.4: ex_out = true
@@ -138,14 +141,33 @@ func _hold_object(dt: float) -> void:
 	if ex_out and ex_n.global_position.distance_to(ex_home.origin) < 0.015:
 		ex_n.global_transform = ex_home; if p.cam.attributes: p.cam.attributes.dof_blur_far_enabled = false
 		p.mode = Player.M.WALK; p.release(); ex = null; return
-	if not ex_out: # both hands on the edges of whatever it is
-		var ctr := ex_n.global_transform * bb.get_center(); var w := clampf(ex_size * 0.36, 0.05, 0.20); var flat: bool = ex.def.has("text") or ex.def.has("art")
-		if flat:      # thumbs at the edges, palms behind the sheet, so nothing covers the writing
-			var ax := ex_n.global_basis; var hx := 0.0; var hy := 0.0
-			for n in 3: hx += absf(ax[n].dot(c.basis.x)) * bb.size[n] * 0.5; hy += absf(ax[n].dot(c.basis.y)) * bb.size[n] * 0.5
-			for i in 2: var sg := 1.0 if i == 1 else -1.0; p.grab(i, BodyMod.grip(ctr + c.basis.x * sg * (minf(hx, 0.24) + 0.005) - c.basis.y * minf(hy * 0.62, 0.14) - c.basis.z * 0.062, c.basis.y * 0.8 - c.basis.x * sg * 0.38 - c.basis.z * 0.34, c.basis.z), 0.12)
-			return
-		for i in 2: var sg := 1.0 if i == 1 else -1.0; p.grab(i, BodyMod.grip(ctr + c.basis.x * sg * (w + 0.075) - c.basis.y * (0.05 + w * 0.4) - c.basis.z * 0.035, -c.basis.z * 0.35 + c.basis.y * 0.6 - c.basis.x * sg * 0.75, (-c.basis.x * sg * 0.35 + c.basis.z) if flat else (-c.basis.x * sg - c.basis.z * 0.2)), 0.12)
+	if not ex_out: _in_hand(dt, c, bb)
+## The object sits in the right hand and turns because the wrist turns. A wrist only goes so far; past that the fingers roll it round
+## while the left hand comes up to help, then takes hold again.
+const WRIST := 1.15      # small things; a big one is steered with both hands and barely bends the wrist
+func _in_hand(dt: float, c: Transform3D, bb: AABB) -> void:
+	var ctr := ex_n.global_transform * bb.get_center(); var flat: bool = ex.def.has("text") or ex.def.has("art"); var n0 := Basis.from_euler(Vector3(deg_to_rad(82.0 if flat else 18.0), 0.0 if flat else 0.5, 0))
+	var now := (c.basis.orthonormalized().inverse() * ex_n.global_basis.orthonormalized()) * n0.inverse(); var q := now.get_rotation_quaternion(); if q.w < 0.0: q = -q
+	var bulk := clampf((ex_size - 0.16) / 0.16, 0.0, 1.0); var lim := WRIST * lerpf(1.0, 0.36, bulk); var an := q.get_angle(); var part := Quaternion.IDENTITY if an < 0.01 else Quaternion(q.get_axis().normalized(), minf(an, lim)); ex_hand = ex_hand.slerp(part, 1.0 - exp(-(16.0 if an < lim else 7.0) * dt)); var H := c.basis.orthonormalized() * Basis(ex_hand)
+	if part != Quaternion.IDENTITY: part = part.normalized()
+	var over := clampf((an - lim) * 2.0, 0.0, 1.0); ex_help = move_toward(ex_help, 1.0 if over > 0.0 and ex_turn_v > 0.25 or bulk > 0.5 and not flat or flat and an < 0.45 else 0.0, dt * 3.0)
+	# half the object's size along the hand's own axes, so the fingers close on its surface and not inside it
+	var L := H.inverse() * ex_n.global_basis; var h := Vector3.ZERO
+	for a in 3: for k in 3: h[a] += absf(L[k][a]) * bb.size[k] * 0.5
+	if flat:      # pinched at the lower edge: thumb in front, fingers behind
+		var hx := minf(h.x, 0.24); var hy := minf(h.y, 0.16)
+		for i in 2:
+			if i == 0 and ex_help < 0.5: p.grab_t[0] = 0.0; continue
+			var sg := 1.0 if i == 1 else -1.0; p.grab(i, BodyMod.grip(ctr + H * Vector3(sg * (hx + 0.006), -hy * 0.62, -0.055), H * Vector3(-sg * 0.42, 0.80, -0.30), H * Vector3(0, 0, 1)), 0.12); p.grip_curl[i] = 0.42
+		return
+	var r := Vector3(minf(h.x, 0.17), minf(h.y, 0.17), minf(h.z, 0.17)); var small := 1.0 - clampf((r.x + r.y) / 0.20, 0.0, 1.0)
+	# palm up under small things, round the side of bigger ones
+	var from := Vector3(lerpf(r.x + 0.028, r.x * 0.5 + 0.055, small), -lerpf(r.y * 0.72 + 0.02, r.y + 0.055, small), lerpf(r.z * 0.25, 0.045, small)); var fing := Vector3(-0.50, 0.10, -0.86).lerp(Vector3(-0.72, 0.30, -0.55), small); var palm := Vector3(-0.80, 0.58, 0.05).lerp(Vector3(-0.35, 0.90, -0.05), small)
+	p.grab(1, BodyMod.grip(ctr + H * from, H * fing, H * palm), 0.12); p.grip_curl[1] = lerpf(0.42, 1.05, small) - 0.35 * clampf(ex_turn_v, 0.0, 1.0) * over
+	if ex_help > 0.4:
+		if bulk > 0.5: p.grab(0, BodyMod.grip(ctr + H * (from * Vector3(-1, 1, 1)), H * (fing * Vector3(-1, 1, 1)), H * (palm * Vector3(-1, 1, 1))), 0.12); p.grip_curl[0] = 0.42
+		else: p.grab(0, BodyMod.grip(ctr + c.basis * Vector3(-r.x - 0.055, -0.045, 0.03), c.basis * Vector3(0.6, 0.5, -0.5), c.basis * Vector3(0.9, 0.1, -0.1)), 0.12); p.grip_curl[0] = 0.5
+	else: p.grab_t[0] = 0.0
 # ------------------------------------------------------------ padlock
 func dial(d: Door) -> void: door = d; dig_i = 0; p.mode = Player.M.INSPECT
 func _dial(inp: PInput, dt: float) -> void:

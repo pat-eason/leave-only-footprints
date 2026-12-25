@@ -37,6 +37,12 @@ The first load bakes bounce light (about 6 seconds) and caches it as `<id>.voxel
 - **Stairs:** `at` is the bottom, `dir` is the way you climb, plus `run` and `rise`. `missing: [from, to]` takes treads out.
 - **Weak floors:** `{"id", "level", "rect", "cap"}`. `cap` in kg; a light person with a light pack is about 82.
 - **Water:** `top`, `low` and `wade` heights. A `sluice` prop drains it.
+- **Leaks:** `{"level", "at", "r", "k", "run"}`, where the water comes through a ceiling: `r` how wide, `k` how bad (0 to 1), `run` how far down the wall it got (m). Stains, mould, fallen plaster and a blackened floor underneath all follow. `"drip": true` keeps it dripping into a puddle. Put one wherever the roof, a tank, a flashing or a gutter has failed. Badly broken windows add their own.
+- **Glass:** `broken` is the share of panes that are gone. The missing pieces land on the floor, the sill and the ground outside, and crunch underfoot.
+- **Dry rot:** `rot` is a list of `{"level", "at": [x, height, z], "n": [x, y, z], "r"}`. `n` points out of the wall or floor it grows on.
+- **Vermin:** `vermin` holds `mouse` and `rat` runs (`room`, `from`, `to`: two holes at the foot of one wall), `flies` per window in each named room, `spiders` as `[cellar spiders, house spiders]`, `damp` patches with `silverfish`, `woodlouse` and `beetle`, `bats` (`at`, `n`, and the `loop` one flies when woken), `moths`, and `strands` (doorways with cobwebs across them).
+- **Porches:** `rect`, `dir` (the side with the steps), `step_at`, `step_w` and `roof` (0 for an open stoop). `posts` lists where each post stands; put two of them either side of the steps. Lattice, closed-in steps, railings and handrails follow from that.
+- **Front boundary:** `fence` inside `grounds`. `at` and `rot` match the gate, `half` is from the middle of the gate to the middle of a pier, `runs` is how many bays of railing go each way. `down`, `gone` and `lean` name the bays that have suffered, counted out from the gate and negative on the left.
 
 ## Props
 
@@ -47,11 +53,45 @@ The first load bakes bounce light (about 6 seconds) and caches it as `<id>.voxel
 
 `wall` + `u` pushes something against a wall (n, s, e, w) at that coordinate and turns it to face the room. At `rot` 0 props face +z. `y` is height above the floor, `s` scale, `nc` no collision, `mat` or `tint` recolours. Anything under 20 cm tall can be stepped over.
 
+More keys: `dust` 0 to 1 is how much has settled on it (left out, the stage decides), `drop` removes a part of a library model by name, `gap` is the distance from the wall, `rx: 0` turns off the contact shadow of something flat on a wall.
+
+Pictures and lettering are `{"t": "art", "aw", "ah", "text", "style"}`. `style` is `hand`, `copper`, `type`, `print` or `kid`; `ink` and `paper` are colours; `clear` writes straight onto the wall.
+
 Set `t` for things that do something: `pickup`, `note`, `examine` (add `gives` to hide a key in it), `look`, `seat`, `piano`, `lamp`, `station`, `safe`, `sluice`, `wood_ladder`, `dumbwaiter`, `art`, `light`, `poi`. Add `poi` to any prop to make it a photo subject. Ladder spots go in `ladders`; the outdoors goes in `grounds`.
 
 Every location needs a way home: `{"t": "station", "station": "home", "hold": 1.0, "of": "van"}` beside a van. `of` names the model that lights up when someone looks at it.
 
 Start from a real floor plan of the right period, then furnish each room for what it was used for before you age it. `tools/play.sh overlap` finds furniture inside furniture.
+
+## Light
+
+Daylight is path traced and stored in `<id>.light.res`. After changing the building or moving anything that stays put, run:
+
+```bash
+tools/bake_light.sh <id> 160
+```
+
+Leave the stage alone until it finishes: the light belongs to the exact build it was traced from. If they don't match, the game warns that the baked light is out of date and uses a rougher look.
+
+The light file keeps its own copy of every wall and beam. If you only change how a texture lies on them, there is no need to trace again. Run this in a window, not headless:
+
+```bash
+STAGE=<id> tools/play.sh lightfit /tmp/out
+```
+
+The `light` block sets the mood: `exposure`, `haze`, `sky`, `sun`, `fill` and `lift` for the shadows, `eye` and `eye_max` for how far the eye adapts, `sat` for colour.
+
+## Making models
+
+Each `tools/blender/build_*.py` writes one book of models to `game/assets/kit/`, listed in `game/toolkit/kit.gd`. A later book replaces a piece of the same name in an earlier one. After adding or changing models:
+
+1. `python3 tools/blender/slim_glb.py <file.glb>` takes the pictures back out of the file. Godot has already extracted them beside it.
+2. `tools/make_feet.sh` works out the shadow each model leaves where it touches the floor.
+3. Retrace the light.
+
+Name a material `own_…` if it brings its own colour, normal and roughness pictures. The game still adds dust, damp and window reflections to it. Work from photographs of the real thing, with real sizes and depth in the surface, and look at it in the room where it belongs, not only on its own.
+
+`*.unwrap_cache` files hold Godot's atlas layout for the traced light. Keep them in git: without them every import lays the surfaces out again, and the light no longer fits.
 
 ## What the checker proves
 

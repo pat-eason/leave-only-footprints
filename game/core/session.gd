@@ -23,12 +23,15 @@ var bots := {}             # tests: pid -> PInput
 func setup(i: String, s: Dictionary) -> void: id = i; saved = s
 func _ready() -> void:
 	add_to_group("session"); World.begin(id, saved); ui = CanvasLayer.new(); ui.layer = 5; add_child(ui); world = StageWorld.new(); world.name = "World"; world.session = self; add_child(world); world.load_stage(id, {"no_gi": Game.test_mode and OS.get_environment("GI") == ""})
-	sheet = MapSheet.new(); sheet.setup(self); add_child(sheet)
+	sheet = MapSheet.new(); sheet.setup(self); add_child(sheet); get_tree().call_group("loose", "float_up")
 	if id == "garage": garage = Garage.new(); garage.build(self)
 	Sfx.music("garage" if id == "garage" else ""); _views(); _roster(); Net.roster_changed.connect(_roster); Net.partner_left.connect(_left); World.patched.connect(_patched); World.happened.connect(_event); Settings.changed.connect(_share); Input.joy_connection_changed.connect(func(_a, _b): _devices()); _share()
 	if Net.online and not multiplayer.is_server(): World.ask_snapshot.rpc_id(1)
 	if Net.online: _im_in.rpc()
-	done_said = _complete(); shown = true; await get_tree().process_frame; ready_to_show.emit()
+	done_said = _complete(); for q in [1, 2]: Game.block(q, true)
+	await world.settle(views.values())
+	for q in [1, 2]: Game.block(q, false)
+	shown = true; await get_tree().process_frame; ready_to_show.emit()
 	if id != "garage": for q in huds.values(): q.show_tips([["view", "First person / over the shoulder"], ["raise", "Look closer"], ["pack", "Hold for your pack"], ["flashlight", "Flashlight"], ["map", "Map"], ["notes", "Field notes"]])
 	if id != "garage" and World.state._map.rooms.is_empty(): Game.say(world.def.get("arrive", world.def.get("name", "")), 1); if players.has(2) and players[2].local: Game.say(world.def.get("arrive", ""), 2)
 @rpc("any_peer", "call_remote", "reliable")
@@ -72,13 +75,9 @@ func _event(ev: String, a: Dictionary) -> void:
 func _process(dt: float) -> void:
 	var p: Player = null; for q in players.values(): if q.local and p == null: p = q
 	if p == null: return
-	var out := p.room == ""; var lv := p.level; var w := {}
-	if id == "garage": w = {"amb_garage": 1.0}
-	elif out: w = {"amb_outside": 1.0}
-	elif lv == "cellar": w = {"amb_cellar": 1.0}
-	elif lv == "attic": w = {"amb_attic": 0.9, "amb_outside": 0.25}
-	else: w = {"amb_house": 0.9, "amb_outside": 0.22}
-	Sfx.beds(w); Sfx.reverb(0.75 if lv == "cellar" else 0.1 if out else 0.42, 0.34 if lv == "cellar" else 0.03 if out else 0.16)
+	var out := p.room == ""; var lv := p.level; var w := {"amb_outside": 1.0}      # its bus is set to what the openings let in
+	for k in (["amb_garage"] if id == "garage" else ["amb_house", "amb_cellar", "amb_attic"]): w[k] = sqrt(world.sound.leak(k).y) * 0.95
+	Sfx.beds(w)
 	settle_t -= dt; if settle_t < 0.0 and id != "garage": settle_t = randf_range(18, 50); var o := p.global_position + Vector3(randf_range(-7, 7), randf_range(1, 5), randf_range(-7, 7)); if not out: Sfx.at("pigeons" if lv == "attic" and randf() < 0.5 else "house_settle", o, -7.0)
 	save_t -= dt; if save_t < 0.0: save_t = 25.0; store()
 	for q in players.values():

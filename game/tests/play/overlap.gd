@@ -1,5 +1,5 @@
 ## Every object in the stage, checked against every other object, the walls, doors, windows, chimney breasts and stairs.
-const LOOSE := ["rug", "basin_water", "quilt", "mattress", "register_grate", "sheet_drop"]
+const LOOSE := ["rug", "garage_rug", "basin_water", "quilt", "mattress", "register_grate", "sheet_drop"]
 static func _name(i: Dictionary) -> String: return "%s%s @%s" % [i.get("m", i.get("model", i.get("t", "?"))), "#" + String(i.id) if i.has("id") else "", str(i.get("at", []))]
 static func _box(n: Node3D) -> Dictionary:
 	var a := Kit.aabb(n); var x := n.global_transform; var hx := x.basis.x * a.size.x * .5; var hy := x.basis.y * a.size.y * .5; var hz := x.basis.z * a.size.z * .5

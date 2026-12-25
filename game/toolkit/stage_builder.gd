@@ -33,7 +33,7 @@ func build(d: Dictionary, parent: Node3D) -> Node3D:
 	for w in d.get("weak", []): _weak(w)
 	for h in holes: _hole_dressing(h)
 	for b in d.get("breasts", []): _breast(b)
-	for q in d.get("porches", []): _porch(q)
+	for q in d.get("porches", []): Porch.new(self, q)
 	for h in holes:      # grated openings pass light and sight, not feet
 		if h.get("kind", "") == "register":
 			var c := Vector3((h.rect[0] + h.rect[2]) * .5, float(levels[h.level].y) - .04, (h.rect[1] + h.rect[3]) * .5)
@@ -107,6 +107,10 @@ func _wall(g: Geo, m: Material, a: Vector2, b: Vector2, n: Vector2, y0: float, t
 func _mould(g: Geo, m: Material, r: Dictionary, prof: Array, y: float, flip: bool, clear: float) -> void:
 	var k: int = r.poly.size(); var ring := []
 	for q in prof: ring.append(inset(r.poly, T + q[0]))
+	var age := [Color(0, .5, 0)]      # dirt lies in the hollows of a moulding, and its arrises are rubbed
+	for j in range(1, prof.size() - 1):
+		var e0 := Vector2(prof[j][0] - prof[j - 1][0], prof[j][1] - prof[j - 1][1]).normalized(); var e1 := Vector2(prof[j + 1][0] - prof[j][0], prof[j + 1][1] - prof[j][1]).normalized(); var turn := e0.cross(e1) * (1.0 if flip else -1.0); age.append(Color(clampf(-turn * 1.6, 0, 1), clampf(turn * 1.3, 0, 1), 0))
+	age.append(Color(.8, 0, 0))
 	for i in k:
 		if r.def.has("roof") and absf(ceil_at(r, r.in[i]) - ceil_at(r, r.in[(i + 1) % k])) > 0.01 and flip: continue
 		var a: Vector2 = r.poly[i]; var b: Vector2 = r.poly[(i + 1) % k]; var L := a.distance_to(b); var cuts := [[0.0, L]]
@@ -130,7 +134,7 @@ func _mould(g: Geo, m: Material, r: Dictionary, prof: Array, y: float, flip: boo
 				if pn.x < 0.0 or (pn.x == 0 and flip): pn = -pn
 				var p: Array = [f.call(A0, A1, c[0]), f.call(A0, A1, c[1]), f.call(B0, B1, c[1]), f.call(B0, B1, c[0])]
 				var N := Vector3(n.x * pn.x, pn.y, n.y * pn.x).normalized(); var v0 := j * 0.05
-				g.quad(m, [Vector3(p[0].x, y0, p[0].y), Vector3(p[1].x, y0, p[1].y), Vector3(p[2].x, y1, p[2].y), Vector3(p[3].x, y1, p[3].y)], N, [Vector2(c[0], v0), Vector2(c[1], v0), Vector2(c[1], v0 + 0.05), Vector2(c[0], v0 + 0.05)], [], [], false)
+				g.quad(m, [Vector3(p[0].x, y0, p[0].y), Vector3(p[1].x, y0, p[1].y), Vector3(p[2].x, y1, p[2].y), Vector3(p[3].x, y1, p[3].y)], N, [Vector2(c[0], v0), Vector2(c[1], v0), Vector2(c[1], v0 + 0.05), Vector2(c[0], v0 + 0.05)], [], [age[j], age[j], age[j + 1], age[j + 1]], false)
 func _holes_for(level: String) -> Array:
 	var o := []
 	for h in holes: if h.level == level: o.append(h.rect)
@@ -140,6 +144,17 @@ func _above(level: String) -> String:
 	var y: float = levels[level].y; var best := ""; var by := INF
 	for l in levels: if float(levels[l].y) > y and float(levels[l].y) < by: by = levels[l].y; best = l
 	return best
+## the ways people take through a room, doorway to doorway
+func _ways(r: Dictionary) -> Array:
+	var d := []; var out := []; var k: int = r.poly.size()
+	for i in k: for q in _ops_on(r.poly[i], r.poly[(i + 1) % k], r.def.level): if q.o.get("type", "door") in ["door", "arch", "break"]: d.append(Vector2(q.o.at[0], q.o.at[1]))
+	var c := Vector2.ZERO; for v in r.poly: c += v / k
+	if d.size() == 1: out.append([d[0], c])
+	for i in d.size(): for j in range(i + 1, d.size()): var m: Vector2 = (d[i] + d[j]) * 0.5; m = m.lerp(c, 0.35); out.append([d[i], m]); out.append([m, d[j]])
+	return out
+func _walked(ways: Array, p: Vector2) -> float:
+	var b := 9.0; for s in ways: b = minf(b, Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p))
+	return 1.0 - smoothstep(0.25, 0.95, b)
 ## horizontal surface as a grid of cells, minus holes
 func _slab(g: Geo, m: Material, r: Dictionary, y: float, up: bool, cut: Array, solid := true) -> void:
 	var N := Vector3.UP if up else Vector3.DOWN; var p: PackedVector2Array = r.poly
@@ -166,7 +181,8 @@ func _slab(g: Geo, m: Material, r: Dictionary, y: float, up: bool, cut: Array, s
 		if ax and c > q[1] and c < q[3]: zs.append(c)
 		if not ax and c > q[0] and c < q[2]: xs.append(c)
 	xs.sort(); zs.sort()
-	var near := func(x: float, z: float) -> Color: var dd := minf(minf(x - lim[0], lim[2] - x), minf(z - lim[1], lim[3] - z)); return Color(clampf(1.0 - dd / 0.9, 0, 1), 0, 0)
+	var ways := _ways(r) if up else []
+	var near := func(x: float, z: float) -> Color: var dd := minf(minf(x - lim[0], lim[2] - x), minf(z - lim[1], lim[3] - z)); return Color(clampf(1.0 - dd / 0.9, 0, 1), _walked(ways, Vector2(x, z)) if up else 0.0, 0)
 	for i in xs.size() - 1:
 		for j in zs.size() - 1:
 			var x0: float = xs[i]; var x1: float = xs[i + 1]; var z0: float = zs[j]; var z1: float = zs[j + 1]
@@ -183,9 +199,29 @@ func wall_mat(r: Dictionary, ceiling := false) -> Material:
 	var s: Dictionary = r.st; var w: Dictionary = (s.get("ceiling", {}) if ceiling else s.get("wall", {})).duplicate(); w["seed"] = r.sd; w["ceiling"] = ceiling; w["tint"] = col_of(w.get("tint")); w["under_tint"] = col_of(w.get("under_tint"), Color(0.92, 0.88, 0.80))
 	if not w.has("tex"): w["tex"] = "worn_plaster_wall"
 	if ceiling and not w.has("decay"): w["decay"] = clampf(float(s.wall.get("decay", 0.5)) + 0.08, 0, 1); w["lath"] = s.wall.get("ceil_lath", 0.7)
-	return Mats.wall(("c:" if ceiling else "w:") + r.id, w)
+	return _soaked(Mats.wall(("c:" if ceiling else "w:") + r.id, w), r)
 func floor_mat(r: Dictionary) -> Material:
-	var f: Dictionary = r.st.floor.duplicate(); f["seed"] = r.sd; f["tint"] = col_of(f.get("tint")); return Mats.floor_mat("f:" + r.id, f)
+	var f: Dictionary = r.st.floor.duplicate(); f["seed"] = r.sd; f["tint"] = col_of(f.get("tint")); return _soaked(Mats.floor_mat("f:" + r.id, f), r)
+## Hands a room's surfaces the leaks that reach it: the stage's own ("leaks": from the roof, a chimney, a pipe) and one at either end of every sill whose glass has gone
+func _soaked(m: Material, r: Dictionary) -> Material:
+	if not m is ShaderMaterial or m.has_meta("soaked"): return m
+	m.set_meta("soaked", true); var a := PackedVector4Array(); var k := PackedVector4Array(); var box := Rect2(r.poly[0], Vector2.ZERO)
+	for p in r.poly: box = box.expand(p)
+	for q in leaks_in(r.def.level): if box.grow(.45).has_point(Vector2(q[0].x, q[0].z)) and a.size() < 8: a.append(q[0]); k.append(q[1])
+	if a.is_empty(): return m
+	m.set_shader_parameter("leaks", a.size()); a.resize(8); k.resize(8); m.set_shader_parameter("leak", a); m.set_shader_parameter("leak_k", k); return m
+var _leaks := {}
+func leaks_in(lv: String) -> Array:
+	if _leaks.has(lv): return _leaks[lv]
+	var o := []; var y := 0.0; var h := 3.0
+	for l in def.levels: if l.id == lv: y = float(l.y); h = float(l.h)
+	for q in def.get("leaks", []): if q.level == lv: o.append([Vector4(q.at[0], y + float(q.get("y", h)), q.at[1], q.get("r", .8)), Vector4(q.get("k", .8), fmod(q.at[0] * 7.13 + q.at[1] * 3.71, 6.28) + 7.0, q.get("run", 1.2), .3 if q.get("drip", false) else 0.0)])
+	for q in def.openings:
+		if q.get("type", "") != "window" or q.level != lv or float(q.get("broken", 0.0)) < .4: continue
+		var c := Vector2(q.at[0], q.at[1]); var f := Vector2.RIGHT
+		for i in rooms: if rooms[i].def.level == lv: for j in rooms[i].poly.size(): var a: Vector2 = rooms[i].poly[j]; var e: Vector2 = rooms[i].poly[(j + 1) % rooms[i].poly.size()]; if Geometry2D.get_closest_point_to_segment(c, a, e).distance_to(c) < .06: f = (e - a).normalized()
+		for s in [-1.0, 1.0]: o.append([Vector4(c.x + f.x * s * float(q.w) * .5, y + float(q.sill), c.y + f.y * s * float(q.w) * .5, .34), Vector4(clampf(float(q.broken) * 1.2, .5, 1.0), fmod(c.x * 5.3 + c.y * 2.9 + s, 6.28) + 7.0, float(q.sill) * 1.15, 1.0)])
+	_leaks[lv] = o; return o
 func _room(r: Dictionary) -> void:
 	if r.def.get("open", false): return
 	var n := Node3D.new(); n.name = "Room_" + r.id; root.add_child(n); var g := Geo.new(); var gm := Geo.new(); var k: int = r.poly.size(); var lvl: String = r.def.level
@@ -205,12 +241,12 @@ func _room(r: Dictionary) -> void:
 		if beams: _joists(gm, r)
 	var tm := Mats.get_mat(r.st.get("trim", "trim_white"))
 	var bh: float = r.st.get("base", 0.2)
-	if bh > 0.0: _mould(gm, tm, r, [[0.0, bh + 0.035], [0.012, bh + 0.03], [0.018, bh], [0.024, bh - 0.02], [0.024, 0.03], [0.038, 0.02], [0.04, 0.0]], r.y, false, 0.13)
+	if bh > 0.0: _mould(gm, tm, r, [[0.0, bh + 0.035], [0.012, bh + 0.03], [0.018, bh], [0.024, bh - 0.02], [0.024, 0.03], [0.038, 0.02], [0.04, 0.0]], r.y, false, 0.108)
 	var cr: float = r.st.get("crown", 0.0)
 	if cr > 0.0: _mould(gm, tm, r, [[0.0, -cr], [0.02, -cr + 0.005], [0.024, -cr * 0.8], [0.05, -cr * 0.55], [cr * 0.6, -cr * 0.28], [cr * 0.72, -cr * 0.2], [cr * 0.95, -0.02], [cr, 0.0]], r.y + r.h, true, 0.0)
 	var ws: float = r.st.get("wainscot", 0.0)
 	if ws > 0.0: _wainscot(gm, tm, r, ws)
-	elif r.st.get("rail", 0.0) > 0.0: var ry: float = r.st.rail; _mould(gm, tm, r, [[0.0, ry + 0.03], [0.022, ry + 0.022], [0.03, ry], [0.02, ry - 0.03], [0.0, ry - 0.036]], r.y, false, 0.12)
+	elif r.st.get("rail", 0.0) > 0.0: var ry: float = r.st.rail; _mould(gm, tm, r, [[0.0, ry + 0.03], [0.022, ry + 0.022], [0.03, ry], [0.02, ry - 0.03], [0.0, ry - 0.036]], r.y, false, 0.108)
 	occ.append_array(g.col); g.commit(n, "shell"); var t := gm.commit(n, "trim", false)
 	if t: t.visibility_range_end = 45.0
 func _joists(g: Geo, r: Dictionary) -> void:
@@ -234,14 +270,14 @@ func _joists(g: Geo, r: Dictionary) -> void:
 			if r.def.has("roof"): o.y = r.y + ceil_at(r, Vector2(o.x, o.z)) - 0.06
 			g.box(m, Transform3D(Basis(), o), Vector3(L, 0.18, 0.055) if ax else Vector3(0.055, 0.18, L))
 func _wainscot(g: Geo, m: Material, r: Dictionary, h: float) -> void:
-	var k: int = r.poly.size(); _mould(g, m, r, [[0.0, h + 0.035], [0.034, h + 0.03], [0.04, h + 0.01], [0.022, h - 0.02], [0.016, h - 0.035]], r.y, false, 0.12); _mould(g, m, r, [[0.014, h], [0.014, 0.2]], r.y, false, 0.125)
+	var k: int = r.poly.size(); _mould(g, m, r, [[0.0, h + 0.035], [0.034, h + 0.03], [0.04, h + 0.01], [0.022, h - 0.02], [0.016, h - 0.035]], r.y, false, 0.108); _mould(g, m, r, [[0.014, h], [0.014, 0.2]], r.y, false, 0.108)
 	for i in k:
 		var a: Vector2 = r.in[i]; var b: Vector2 = r.in[(i + 1) % k]; var d := (b - a).normalized(); var n := edge_n(r.poly, i); var L := a.distance_to(b); var cuts := [[0.0, L]]
 		for q in _ops_on(a, b, r.def.level):
 			var s := float(q.o.get("sill", 0.0)); var ns := []; if s >= h: continue
 			for c in cuts:
-				if q.t0 - 0.14 > c[0]: ns.append([c[0], minf(c[1], q.t0 - 0.14)])
-				if q.t1 + 0.14 < c[1]: ns.append([maxf(c[0], q.t1 + 0.14), c[1]])
+				if q.t0 - 0.112 > c[0]: ns.append([c[0], minf(c[1], q.t0 - 0.112)])
+				if q.t1 + 0.112 < c[1]: ns.append([maxf(c[0], q.t1 + 0.112), c[1]])
 			cuts = ns
 		var B := Basis(Vector3(d.x, 0, d.y), Vector3.UP, Vector3(d.x, 0, d.y).cross(Vector3.UP)); var y0: float = r.y + 0.22; var y1: float = r.y + h - 0.03
 		for c in cuts:
@@ -249,7 +285,23 @@ func _wainscot(g: Geo, m: Material, r: Dictionary, h: float) -> void:
 			var np := maxi(1, int(round(W / 0.55))); var pw := W / np
 			for yy in [y0 + 0.04, y1 - 0.035]: var ce = a + d * ((c[0] + c[1]) * 0.5) + n * 0.02; g.box(m, Transform3D(B, Vector3(ce.x, yy, ce.y)), Vector3(W, 0.08, 0.02))
 			for j in np + 1: var ce := a + d * clampf(c[0] + pw * j, c[0] + 0.035, c[1] - 0.035) + n * 0.02; g.box(m, Transform3D(B, Vector3(ce.x, (y0 + y1) * 0.5, ce.y)), Vector3(0.07, y1 - y0, 0.0205))
-			for j in np: var ce = a + d * (c[0] + pw * (j + 0.5)) + n * 0.018; g.box(m, Transform3D(B, Vector3(ce.x, (y0 + y1) * 0.5, ce.y)), Vector3(pw - 0.16, y1 - y0 - 0.17, 0.012))
+			for j in np:
+				var ce = a + d * (c[0] + pw * (j + 0.5)); var x0 := 0.035 if j > 0 else 0.07; var x1 := 0.035 if j < np - 1 else 0.07      # the end stiles stand whole inside the run
+				_panel(g, m, Transform3D(B, Vector3(ce.x, (y0 + y1) * 0.5, ce.y)), -pw * .5 + x0, pw * .5 - x1, -(y1 - y0) * .5 + 0.08, (y1 - y0) * .5 - 0.075, B.z.dot(Vector3(n.x, 0, n.y)))
+## one raised and fielded panel: a moulding stuck round the opening, a sunk groove, a wide bevel, and the field standing proud again
+func _panel(g: Geo, m: Material, x: Transform3D, u0: float, u1: float, v0: float, v1: float, sg: float) -> void:
+	if u1 - u0 < 0.12 or v1 - v0 < 0.12: g.box(m, x * Transform3D(Basis(), Vector3((u0 + u1) * .5, (v0 + v1) * .5, 0.016 * sg)), Vector3(u1 - u0, v1 - v0, 0.008)); return
+	const P := [[0.0, 0.030, 0.0, 0.8], [0.005, 0.0315, 0.0, 1.0], [0.014, 0.024, 0.3, 0.3], [0.019, 0.016, 1.0, 0.0], [0.024, 0.0155, 1.0, 0.0], [0.060, 0.0225, 0.1, 0.2], [0.062, 0.0265, 0.0, 1.0]]
+	var o := Vector2(x.origin.x * 1.7 + x.origin.z * 2.3, x.origin.y + x.origin.x)
+	var at := func(q: Array, i: int) -> Vector3: return Vector3([u0 + q[0], u1 - q[0], u1 - q[0], u0 + q[0]][i], [v0 + q[0], v0 + q[0], v1 - q[0], v1 - q[0]][i], q[1] * sg)
+	for j in P.size() - 1:
+		var p: Array = P[j]; var q: Array = P[j + 1]; var c0 := Color(p[2], p[3], 0); var c1 := Color(q[2], q[3], 0)
+		for i in 4:
+			var k := (i + 1) % 4; var a: Vector3 = at.call(p, i); var b: Vector3 = at.call(p, k); var c: Vector3 = at.call(q, k); var e: Vector3 = at.call(q, i); var nn := (b - a).cross(c - a).normalized(); nn = nn if nn.z * sg > 0.0 else -nn
+			var f := func(t: Vector3) -> Vector2: return (Vector2(t.y, t.x) if i % 2 == 0 else Vector2(t.x, t.y)) + o      # the grain follows the longer way of each strip
+			g.quad(m, [x * a, x * b, x * c, x * e], x.basis * nn, [f.call(a), f.call(b), f.call(c), f.call(e)], [], [c0, c0, c1, c1], false)
+	var z: Array = P[-1]; var cs := []; var us := []; for i in 4: var t: Vector3 = at.call(z, i); cs.append(x * t); us.append(Vector2(t.x, t.y) + o)
+	g.quad(m, cs, x.basis * Vector3(0, 0, sg), us, [], [], false)
 # ---------------------------------------------------------------- openings
 func frame_of(o: Dictionary) -> Dictionary:
 	var c := Vector2(o.at[0], o.at[1]); var best := {}; var bd := 0.3; var sides := []
@@ -268,6 +320,7 @@ func _opening(o: Dictionary) -> void:
 	var z1 := T; var dep := z1 - z0; var zc := (z0 + z1) * 0.5; var at := func(p: Vector3) -> Transform3D: return Transform3D(x.basis, x * p)
 	var n := Node3D.new(); n.name = "Opening"; root.add_child(n); o["_x"] = x; o["_sides"] = f.sides
 	var kind: String = o.get("type", "door")
+	if kind == "transom": _transom(n, o, x, w, h, zc, dep, tm); return
 	if kind == "break":   # ragged hole through plaster: lath stubs and studs showing
 		var lm := Mats.get_mat("wood_lath")
 		for sg in [-1.0, 1.0]: g.box(Mats.get_mat("wood_beam"), at.call(Vector3(sg * w * 0.5, h * 0.5, zc)), Vector3(0.05, h, dep - 0.03), true)
@@ -294,10 +347,45 @@ func _opening(o: Dictionary) -> void:
 	if kind == "window": _window(g, n, o, x, w, h, z0, z1, tm)
 	elif float(o.get("sill", 0.0)) == 0.0: g.box(Mats.get_mat("stair_tread"), at.call(Vector3(0, 0.006, zc)), Vector3(w, 0.014, dep + 0.02))
 	g.commit(n, "frame")
+## a glazed light inside the house: over a door, or high in a wall to lend a dark room some of its neighbour's daylight
+func _transom(n: Node3D, o: Dictionary, x: Transform3D, w: float, h: float, zc: float, dep: float, tm: Material) -> void:
+	var g := Geo.new(); var glass = Panes.new(hash(Vector3i(x.origin * 100.0))); var at := func(p: Vector3) -> Transform3D: return Transform3D(x.basis, x * p)
+	for sg in [-1.0, 1.0]: g.box(tm, at.call(Vector3(sg * (w * 0.5 - 0.011), h * 0.5, zc)), Vector3(0.022, h, dep))
+	for yy in [0.011, h - 0.011]: g.box(tm, at.call(Vector3(0, yy, zc)), Vector3(w, 0.022, dep))
+	for side in [1.0, -1.0]:
+		var zf: float = zc + side * (dep * 0.5 + 0.012)
+		for sg in [-1.0, 1.0]: g.box(tm, at.call(Vector3(sg * (w * 0.5 + 0.04), h * 0.5, zf)), Vector3(0.10, h + 0.02, 0.024))
+		for yy in ([h + 0.045] if o.get("over", true) else [h + 0.045, -0.045]): g.box(tm, at.call(Vector3(0, yy, zf)), Vector3(w + 0.18, 0.10, 0.026))
+		g.box(tm, at.call(Vector3(0, h + 0.10, zf + side * 0.012)), Vector3(w + 0.24, 0.024, 0.05))
+	var li: Array = o.get("lights", [2, 1]); var nx := int(li[0]); var ny := int(li[1]); var fw := 0.036; var iw := w - 0.044 - fw * 2; var ih := h - 0.044 - fw * 2; var y0 := 0.022 + fw
+	for sg in [-1.0, 1.0]: g.box(tm, at.call(Vector3(sg * (iw + fw) * 0.5, h * 0.5, zc)), Vector3(fw, h - 0.044, 0.032))
+	for yy in [y0 - fw * 0.5, y0 + ih + fw * 0.5]: g.box(tm, at.call(Vector3(0, yy, zc)), Vector3(w - 0.044, fw, 0.032))
+	for i in range(1, nx): g.box(tm, at.call(Vector3(-iw * 0.5 + iw * i / nx, h * 0.5, zc)), Vector3(0.018, ih, 0.024))
+	for i in range(1, ny): g.box(tm, at.call(Vector3(0, y0 + ih * i / ny, zc)), Vector3(iw, 0.018, 0.024))
+	for i in nx: for j in ny:
+		if rng.randf() < float(o.get("broken", 0.0)): continue
+		var a := Vector2(-iw * 0.5 + iw * i / nx, y0 + ih * j / ny); var b := a + Vector2(iw / nx, ih / ny); glass.pane(Transform3D(x.basis, x * Vector3(a.x, a.y, zc)), b.x - a.x, b.y - a.y, false)
+	glass.commit(n, "glass", 0.0, glass.r.randf_range(.12, .4))
+	var body := StaticBody3D.new(); body.collision_layer = 1; var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(w, h, 0.05); cs.shape = bs; body.add_child(cs); body.transform = at.call(Vector3(0, h * 0.5, zc)); n.add_child(body); g.commit(n, "frame")
+## Every piece that left the frame lies somewhere: most of it on the side it was knocked towards, a little on the other, some on the sill
+var shards: Array[Vector3] = []
+func _shards(n: Node3D, gl: Panes, x: Transform3D, w: float, sill: float, z0: float, z1: float) -> void:
+	var inward := gl.r.randf() < .62; var bits := gl.shatter(); var room := x * Vector3(0, -sill, z1); var gy := float(def.get("ground_y", 0.0)); var yard := x * Vector3(0, 0, z0 - .05); var drop := yard.y - gy; yard.y = gy
+	var bad := func(p: Vector3) -> bool:
+		for q in def.get("weak", []): if absf(float(levels[q.level].y) - p.y) < .5 and p.x > q.rect[0] and p.x < q.rect[2] and p.z > q.rect[1] and p.z < q.rect[3]: return true
+		return false
+	var cut := int(bits.size() * (.84 if inward else .20)); var c := gl.litter(n, Transform3D(x.basis, room), w, bits.slice(0, cut), .30, 0.0, bad, sill); if c: shards.append(room + x.basis.z.normalized() * .35)
+	if drop > .2: c = gl.litter(n, Transform3D(x.basis.rotated(Vector3.UP, PI), yard), w, bits.slice(cut), .35 + drop * .09, .7, bad, 0.0); if c: shards.append(yard - x.basis.z.normalized() * .4)
+## how much sky a window sees from outside: less under a porch roof, less again from a well below the ground
+func _sky(o: Dictionary, x: Transform3D) -> float:
+	var p := x * Vector3(0, 0, -.6)
+	for q in def.get("porches", []):
+		if float(q.get("roof", 0)) > p.y and p.y > -.3 and Rect2(q.rect[0], q.rect[1], q.rect[2] - q.rect[0], q.rect[3] - q.rect[1]).grow(.2).has_point(Vector2(p.x, p.z)): return .42
+	return .5 if p.y < -.3 else .85
 func _window(g: Geo, n: Node3D, o: Dictionary, x: Transform3D, w: float, h: float, z0: float, z1: float, tm: Material) -> void:
 	var at := func(p: Vector3) -> Transform3D: return Transform3D(x.basis, x * p)
 	g.box(tm, at.call(Vector3(0, -0.018, z1 + 0.035)), Vector3(w + 0.30, 0.032, 0.11)); g.box(tm, at.call(Vector3(0, -0.085, z1 + 0.012)), Vector3(w + 0.2, 0.10, 0.022))
-	var iw := w - 0.044; var ih := h - 0.022; var glass := Geo.new(); var gm := Mats.get_mat("glass_dirty"); var broken := float(o.get("broken", 0.12)); var open := float(o.get("open", 0.0))
+	var iw := w - 0.044; var ih := h - 0.022; var glass = Panes.new(hash(Vector3i(x.origin * 100.0))); var broken := float(o.get("broken", 0.12)); var open := float(o.get("open", 0.0))
 	var zc := (z0 + z1) * 0.5 - 0.02; var mun: Array = o.get("lights", [2, 1])
 	for s in 2:
 		var zz: float = zc + (0.02 if s == 0 else -0.02); var y0 := ih * 0.5 * s; if s == 0: y0 += open * ih * 0.45
@@ -308,25 +396,32 @@ func _window(g: Geo, n: Node3D, o: Dictionary, x: Transform3D, w: float, h: floa
 		for i in range(1, nx): g.box(tm, at.call(Vector3(-gx * 0.5 + gx * i / nx, cy, zz)), Vector3(0.018, gy, 0.026))
 		for i in range(1, ny): g.box(tm, at.call(Vector3(0, y0 + 0.055 + gy * i / ny, zz)), Vector3(gx, 0.018, 0.026))
 		for i in nx: for j in ny:
-			var a := Vector2(-gx * 0.5 + gx * i / nx, y0 + 0.055 + gy * j / ny); var b := a + Vector2(gx / nx, gy / ny); var N := x.basis.z
-			var P := func(u: float, v: float) -> Vector3: return x * Vector3(lerpf(a.x, b.x, u), lerpf(a.y, b.y, v), zz)
-			if rng.randf() < broken:   # shards left in the frame
-				for c in [[Vector2(0, 0), Vector2(rng.randf_range(.3, .8), 0), Vector2(0, rng.randf_range(.3, .8))], [Vector2(1, 1), Vector2(rng.randf_range(.3, .8), 1), Vector2(1, rng.randf_range(.1, .7))], [Vector2(1, 0), Vector2(.7, 0), Vector2(1, .35)]]:
-					glass.tri(gm, [P.call(c[0].x, c[0].y), P.call(c[1].x, c[1].y), P.call(c[2].x, c[2].y)], N, c, [], [], false)
-			else: glass.quad(gm, [P.call(0, 0), P.call(1, 0), P.call(1, 1), P.call(0, 1)], N, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], [], [], false)
-	var gi := glass.commit(n, "glass", false); if gi: gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			var a := Vector2(-gx * 0.5 + gx * i / nx, y0 + 0.055 + gy * j / ny); var b := a + Vector2(gx / nx, gy / ny)
+			var hit := rng.randf() < broken; if hit: for k in 4: rng.randf_range(.3, .8)      # keeps the later dice where they were
+			glass.pane(Transform3D(x.basis, x * Vector3(a.x, a.y, zz)), b.x - a.x, b.y - a.y, hit)
+	glass.commit(n, "glass", _sky(o, x), glass.r.randf_range(.12, .55)); if not glass.fallen.is_empty(): _shards(n, glass, x, w, float(o.get("sill", 0.0)), z0, z1)
 	var body := StaticBody3D.new(); body.collision_layer = 1; var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(w, h, 0.05); cs.shape = bs; body.add_child(cs); body.transform = at.call(Vector3(0, h * 0.5, zc)); n.add_child(body)
 	var bd := int(o.get("boards", 0)); var bm := Mats.get_mat("wood_old")
 	for i in bd: g.box(bm, Transform3D(x.basis * Basis(Vector3(0, 0, 1), rng.randf_range(-0.07, 0.07)), x * Vector3(rng.randf_range(-.03, .03), h * (i + 0.5) / bd + rng.randf_range(-.04, .04), z0 - 0.055 - 0.004 * i)), Vector3(w + 0.26, 0.18, 0.024))
 	var cur: String = o.get("curtain", "")
 	if cur != "":
 		var rod := Transform3D(x.basis * Basis(Vector3(0, 0, 1), PI / 2), x * Vector3(0, h + 0.10, z1 + 0.10)); var cy := CylinderMesh.new(); cy.top_radius = 0.013; cy.bottom_radius = 0.013; cy.height = w + 0.5; var ri := MeshInstance3D.new(); ri.mesh = cy; ri.material_override = Mats.get_mat("brass"); ri.transform = rod; n.add_child(ri)
-		for sg in ([-1.0, 1.0] if cur != "one" else [-1.0]):
-			var c := MeshInstance3D.new(); var sheer := cur == "sheer"; c.mesh = Kit.mesh("curtain_sheer" if sheer else "curtain_heavy"); var cwid := w * (0.52 if sheer else 0.46); var ch := h + (0.30 if not sheer else 0.06)
-			c.transform = Transform3D(x.basis * Basis.from_scale(Vector3(cwid * -sg, ch, 1.0)), x * Vector3(sg * (w * 0.5 + 0.02 - cwid * 0.42), h + 0.10, z1 + 0.10 + (0.02 if sheer else 0.0))); if sg < 0: c.rotation.z += rng.randf_range(-0.02, 0.05)
-			if o.has("curtain_tint"): var cm: StandardMaterial3D = Mats.get_mat("cloth_sheer" if sheer else "cloth_drape").duplicate(); cm.albedo_color = col_of(o.curtain_tint); cm.backlight = cm.albedo_color * 0.4; c.material_override = cm
-			c.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC if false else GeometryInstance3D.GI_MODE_DISABLED; n.add_child(c)
+		_curtains(n, o, x, w, h, z1, 1.0 - bd * 0.2)
 	if bd < 4: windows.append({"o": o, "x": x, "w": w, "h": h, "open": 1.0 - bd * 0.2, "level": o.level, "room": o._sides[0]})
+## modelled lengths of cloth (tools/blender/build_cloth2.py): the two of a pair always differ, and here and there a tie is gone and the cloth hangs straight
+const DRAPES := [["curtain_tied_a", "curtain_tied_b"], ["curtain_straight_a", "curtain_tied_a"], ["curtain_tied_b", "curtain_tied_a"], ["curtain_tied_a", "curtain_straight_b"]]
+var hung := 0
+func _curtains(n: Node3D, o: Dictionary, x: Transform3D, w: float, h: float, z1: float, open: float) -> void:
+	var cur: String = o.curtain; var tint: Color = col_of(o.curtain_tint) if o.has("curtain_tint") else Color(0.36, 0.135, 0.115); var net := cur == "sheer" and not o.has("curtain_tint"); var cotton := not net and tint.get_luminance() > 0.33
+	var pair: Array = ["curtain_sheer_a", "curtain_sheer_b"] if net else ["curtain_cotton_a", "curtain_cotton_b"] if cotton else DRAPES[hung % 4]; var k := 0; var flip := hung % 2 == 1; if flip and (net or cotton): pair = [pair[1], pair[0]]
+	hung += 1; var size := Vector2(0.545, 2.10) if net else Vector2(0.515, 2.09) if cotton else Vector2(0.515, 2.375); var drop := h + (0.06 if cur == "sheer" else 0.30)
+	for sg in ([-1.0, 1.0] if cur != "one" else [-1.0]):
+		var c := MeshInstance3D.new(); var cn: String = pair[k]; k += 1; c.mesh = Kit.mirror(cn) if sg > 0 else Kit.mesh(cn); c.name = "curtain"; var reach := (w * 0.5 + 0.03) / size.x
+		c.transform = Transform3D(x.basis * Basis.from_scale(Vector3(reach, drop / size.y, 1.0)), x * Vector3(sg * (w * 0.5 + 0.05), h + 0.10, z1 + 0.10)); if sg < 0: rng.randf_range(-0.02, 0.05)      # keeps the later dice where they were
+		c.set_meta("curtain", "sheer" if cur == "sheer" else "heavy"); if cur == "sheer": c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in c.mesh.get_surface_count(): var m := Mats.drape(c.mesh.surface_get_material(i), tint if not net else Color(0.82, 0.80, 0.73), net, cotton); if m: c.set_surface_override_material(i, m)
+		var at := x * Vector3(0, h * 0.5, z1); c.set_instance_shader_parameter("win", Vector4(at.x, at.y, at.z, w * 0.5)); c.set_instance_shader_parameter("win_n", Vector4(x.basis.z.normalized().x, x.basis.z.normalized().z, h * 0.5, open))
+		c.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.add_child(c)
 # ---------------------------------------------------------------- outside
 func _exterior() -> void:
 	var g := Geo.new(); var sid := Mats.get_mat(def.get("siding", "siding")); var tr := Mats.get_mat(def.get("ext_trim", "trim_green")); var ys := []
@@ -364,7 +459,8 @@ func _exterior() -> void:
 	occ.append_array(g.col); g.commit(root, "Exterior")
 func _in_rect(q: Array, p: Vector2, tol: float) -> bool: return p.x > q[0] - tol and p.x < q[2] + tol and p.y > q[1] - tol and p.y < q[3] + tol
 func _roofs() -> void:
-	var g := Geo.new(); var sh := Mats.get_mat(def.get("roofing", "slate")); var un := Mats.get_mat("wood_old"); var tr := Mats.get_mat(def.get("ext_trim", "trim_green"))
+	var g := Geo.new(); var un := Mats.get_mat("wood_old"); var sh := un; var tr := Mats.get_mat(def.get("ext_trim", "trim_green"))      # boards only: the slates lie on them one by one
+	var skin := Node3D.new(); skin.name = "Weather"; root.add_child(skin); var ws := Outside.new(self, skin); var iron := Outside.Sheet.new(Mats.get_mat("iron_out")); var stacks: Array = def.get("chimneys", [])
 	for rf in def.get("roofs", []):
 		var q: Array = rf.rect; var ax: bool = rf.get("axis", "x") == "x"; var ov: float = rf.get("overhang", 0.45); var lo: float = q[1] if ax else q[0]; var hi: float = q[3] if ax else q[2]; var s0: float = (q[0] if ax else q[1]) - ov; var s1: float = (q[2] if ax else q[3]) + ov; var c := (lo + hi) * 0.5; var pit: float = rf.pitch; var pk: float = float(rf.eave) + (hi - lo) * 0.5 * pit; var ey: float = float(rf.eave) - ov * pit
 		for side in [-1.0, 1.0]:
@@ -390,11 +486,26 @@ func _roofs() -> void:
 				var u: float = h.u0 + 0.15
 				while u < h.u1: var a: Vector3 = P.call(u, h.v0 - .1, -.1); var b: Vector3 = P.call(u, h.v1 + .1 if rng.randf() < .55 else lerpf(h.v0, h.v1, rng.randf_range(.2, .7)), -.1); _beam(g, Mats.get_mat("wood_beam"), a, b, .05, .13); u += 0.42
 			_beam(g, tr, P.call(s0, SL, 0), P.call(s1, SL, 0), .05, .2)
+			var main: bool = not rf.has("over"); var lift := func(u: float, v: float) -> float: return Outside.sag((u - s0) / (s1 - s0)) * lerpf(1.0, .25, v / SL) * (1.0 if main else .4)
+			var bare := func(u: float, v: float) -> bool:
+				if u < s0 or u > s1: return true
+				for h in cuts: if u > h.u0 - .06 and u < h.u1 + .06 and v > h.v0 - .10 and v < h.v1 + .08: return true
+				if main: return false
+				var pc: Vector3 = P.call(u, v, 0.0); var o2: Dictionary = def.roofs[int(rf.over)]; return _in_rect(o2.rect, Vector2(pc.x, pc.z), 0.5) and pc.y < roof_y(o2, Vector2(pc.x, pc.z)) + .02
+			var soot := func(u: float, v: float) -> float:
+				var k := 0.0
+				if main: for ch in stacks: k = maxf(k, smoothstep(.75, .15, absf(u - float(ch.at[0])) - v * .03) * exp(-v * .34))
+				return k
+			ws.slope(P, SL, func(_v: float) -> Array: return [s0, s1], bare, soot, .85 if (side < 0) == ax else .30, lift)
+			if main:      # gutters on the long eaves; the front one is coming away at the far end, with its pipe
+				var out := (Vector3(0, 0, side) if ax else Vector3(side, 0, 0)); var ua := (.10 if side > 0 else s0 + .05); var e0: Vector3 = P.call(ua, SL, 0.0) + out * .085 + Vector3.UP * .02; var e1: Vector3 = P.call(s1 - .05, SL, 0.0) + out * .085 + Vector3.UP * .02; var tip := ws.gutter(iron, e0, e1, out, 2.2 if side > 0 else 0.0)
+				if side > 0: var wall := Vector3(tip.x - .42, 0, hi + EXT + .07); var hang := [Vector3(wall.x + .1, tip.y + .30, tip.z - .06), Vector3(wall.x + .02, tip.y - .10, wall.z + .16), Vector3(wall.x, tip.y - .45, wall.z + .03), Vector3(wall.x - .10, tip.y - 1.9, wall.z + .22), Vector3(wall.x - .30, tip.y - 3.3, wall.z + .52)]; iron.pipe(hang, .042, 9, 0.0, TAU, func(q: float) -> Color: var k := .7 + .25 * sin(q * 2.3); return Color(k, k, k, .8)); iron.pipe([Vector3(wall.x + .25, float(def.get("ground_y", -.9)) + .05, wall.z + 1.0), Vector3(wall.x - 1.9, float(def.get("ground_y", -.9)) + .16, wall.z + 1.7)], .042, 9, 0.0, TAU, func(_q: float) -> Color: return Color(.75, .7, .68, .6))
 			for u in [s0, s1]:
 				var at := 0.0
 				for h in cuts: if h.get("clean", false) and u > h.u0 - .01 and u < h.u1 + .01: _beam(g, tr, P.call(u, at, 0), P.call(u, h.v0, 0), .05, .24); at = h.v1
 				if at < SL: _beam(g, tr, P.call(u, at, 0), P.call(u, SL, 0), .05, .24)
-		_beam(g, tr, Vector3(s0, pk + .06, c) if ax else Vector3(c, pk + .06, s0), Vector3(s1, pk + .06, c) if ax else Vector3(c, pk + .06, s1), .12, .06)
+		var ra := Vector3(s0, pk + .10, c) if ax else Vector3(c, pk + .10, s0); var rz := Vector3(s1, pk + .10, c) if ax else Vector3(c, pk + .10, s1)
+		var dl := (Vector3(0, -pit, -1) if ax else Vector3(-1, -pit, 0)).normalized(); var dr := (Vector3(0, -pit, 1) if ax else Vector3(1, -pit, 0)).normalized(); ws.ridge(iron, ra, rz, dl, dr, .17, func(t: float) -> float: return Outside.sag(t) * (.4 if rf.has("over") else 1.0)); ws.done("Roof")
 	for rf in def.get("roofs", []):      # boarded gable ends where there is no attic room behind to close them
 		for end in rf.get("gables", []):
 			var q: Array = rf.rect; var ax: bool = rf.get("axis", "x") == "x"; var lo: float = (q[1] if ax else q[0]) - EXT; var hi: float = (q[3] if ax else q[2]) + EXT; var mid := (lo + hi) * .5; var u: float = (q[0] if ax else q[1]) - EXT if int(end) == 0 else (q[2] if ax else q[3]) + EXT; var N := (Vector3(1, 0, 0) if ax else Vector3(0, 0, 1)) * (-1.0 if int(end) == 0 else 1.0); var P := []
@@ -405,11 +516,18 @@ func _roofs() -> void:
 		var p := inset(poly_of(t), -EXT - 0.35); var y: float = t.eave; var pk: float = t.peak; var cc := Vector2.ZERO; for v in p: cc += v / p.size()
 		for i in p.size():
 			var a := p[i]; var b := p[(i + 1) % p.size()]; var A := Vector3(a.x, y, a.y); var B := Vector3(b.x, y, b.y); var C := Vector3(cc.x, pk, cc.y); var N := (B - A).cross(C - A).normalized(); if N.dot(Vector3(a.x + b.x - 2 * cc.x, 0, a.y + b.y - 2 * cc.y)) < 0: N = -N
+			var mid := (A + B) * .5; var dn := (mid - C); var run := dn.length(); dn /= run; var al := (B - A).normalized(); var half := A.distance_to(B) * .5; ws.slope(func(u: float, v: float, d: float) -> Vector3: return C + dn * v + al * u + N * (d - .05), run, func(v: float) -> Array: return [-half * minf(v / run, 1.02), half * minf(v / run, 1.02)], func(_u: float, _v: float) -> bool: return false, func(_u: float, _v: float) -> float: return 0.0, clampf(.45 - N.z * .4, .1, .9))
+			ws.ridge(iron, C + N * .02, A + (A - C).normalized() * .05 + Vector3.UP * .03, (al - dn * .15).normalized(), ((p[(i - 1 + p.size()) % p.size()] - a).normalized().x * Vector3.RIGHT + (p[(i - 1 + p.size()) % p.size()] - a).normalized().y * Vector3.BACK - dn * .15).normalized(), .085, func(_t: float) -> float: return .03)
 			var L := A.distance_to(B); g.tri(sh, [A, B, C], N, [Vector2(0, 0), Vector2(L, 0), Vector2(L * .5, -A.distance_to(C))]); g.tri(un, [A, B, C], -N, [Vector2(0, 0), Vector2(L, 0), Vector2(L * .5, -A.distance_to(C))], [], [], false); _beam(g, tr, A, B, .06, .22)
-		_beam(g, Mats.get_mat("iron"), Vector3(cc.x, pk - .1, cc.y), Vector3(cc.x, pk + 1.1, cc.y), .035, .035)
+		ws.done("Tower"); _beam(g, Mats.get_mat("iron"), Vector3(cc.x, pk - .1, cc.y), Vector3(cc.x, pk + 1.1, cc.y), .035, .035)
 	for ch in def.get("chimneys", []):
-		var y1: float = ch.top; var y0: float = ch.get("from", 0.0); g.box(Mats.get_mat("brick"), Transform3D(Basis(), Vector3(ch.at[0], (y0 + y1) * 0.5, ch.at[1])), Vector3(ch.size[0], y1 - y0, ch.size[1]), true); g.box(Mats.get_mat("brick"), Transform3D(Basis(), Vector3(ch.at[0], y1 - .12, ch.at[1])), Vector3(ch.size[0] + .14, .16, ch.size[1] + .14))
-	occ.append_array(g.col); g.commit(root, "Roof")
+		var y1: float = ch.top; var y0: float = ch.get("from", 0.0); var body := Geo.new(); body.box(un, Transform3D(Basis(), Vector3(ch.at[0], (y0 + y1) * 0.5, ch.at[1])), Vector3(ch.size[0], y1 - y0, ch.size[1]), true); g.col.append_array(body.col)      # felt and shot against as one block, seen as bricks
+		var up := func(p: Vector2) -> float:
+			var t := -99.0
+			for rf in def.get("roofs", []): if _in_rect(rf.rect, p, .5): t = maxf(t, roof_y(rf, p))
+			return t
+		var foot: float = up.call(Vector2(ch.at[0], ch.at[1] + ch.size[1] * .5)) - .25; g.box(Mats.get_mat("brick"), Transform3D(Basis(), Vector3(ch.at[0], (y0 + foot) * 0.5, ch.at[1])), Vector3(ch.size[0], foot - y0, ch.size[1])); ws.chimney(ch, foot, up, stacks.find(ch))
+	ws.stains(); iron.commit(skin, "Irons"); occ.append_array(g.col); g.commit(root, "Roof")
 static func _beam(g: Geo, m: Material, a: Vector3, b: Vector3, w: float, h: float, solid := false) -> void:
 	var d := b - a; var L := d.length(); if L < 0.01: return
 	var z := d / L; var up := Vector3.UP if absf(z.y) < 0.95 else Vector3.RIGHT; var x := up.cross(z).normalized(); g.box(m, Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5), Vector3(w, h, L), solid)
@@ -477,11 +595,13 @@ func _hole_dressing(h: Dictionary) -> void:
 	if kind == "collapse": collapse_dressing(g, n, q, y)
 	g.commit(n, "edge")
 ## joists left spanning a collapsed bay + snapped boards round the rim. Joists are walkable.
-func collapse_dressing(g: Geo, n: Node3D, q: Array, y: float) -> void:
+## fresh = it has just gone from under someone: every joist has snapped off short and nothing is left to stand on.
+func collapse_dressing(g: Geo, n: Node3D, q: Array, y: float, fresh := false) -> void:
 	var ax: bool = (q[2] - q[0]) < (q[3] - q[1]); var c: float = (q[1] if ax else q[0]) + .2; var hi: float = q[3] if ax else q[2]; var bm := Mats.get_mat("wood_beam")
 	while c < hi: 
 		var a := Vector3(q[0], y - .14, c) if ax else Vector3(c, y - .14, q[1]); var b := Vector3(q[2], y - .14, c) if ax else Vector3(c, y - .14, q[3])
-		if rng.randf() < .6: _beam(g, bm, a, b, .07, .2, true)
+		if fresh: _beam(g, bm, a, a.lerp(b, rng.randf_range(.06, .24)) + Vector3.DOWN * .05, .07, .2); _beam(g, bm, b, b.lerp(a, rng.randf_range(.06, .24)) + Vector3.DOWN * .08, .07, .2)
+		elif rng.randf() < .6: _beam(g, bm, a, b, .07, .2, true)
 		else: _beam(g, bm, a, a.lerp(b, rng.randf_range(.15, .4)) + Vector3.DOWN * .05, .07, .2); _beam(g, bm, b, b.lerp(a, rng.randf_range(.1, .4)) + Vector3.DOWN * .08, .07, .2)
 		c += .42
 	for i in int(((q[2] - q[0]) + (q[3] - q[1])) * 5):
@@ -509,27 +629,4 @@ func _uvbox(g: Geo, m: Material, o: Vector3, B: Basis, c: Vector3, s: Vector3, H
 		g.quad(m, [o + B * Vector3(a.x, y0, a.z), o + B * Vector3(b.x, y0, b.z), o + B * Vector3(b.x, y1, b.z), o + B * Vector3(a.x, y1, a.z)], B * q[0], [Vector2(u0, -y0), Vector2(u0 + L, -y0), Vector2(u0 + L, -y1), Vector2(u0, -y1)], [Vector2(0, y0 / H), Vector2(0, y0 / H), Vector2(0, y1 / H), Vector2(0, y1 / H)])
 func _box_body(n: Node3D, x: Transform3D, s: Vector3, layer := 1) -> StaticBody3D:
 	var b := StaticBody3D.new(); b.collision_layer = layer; b.collision_mask = 0; var c := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = s; c.shape = bx; b.add_child(c); n.add_child(b); b.transform = x; return b
-## raised porch: {rect, y, dir (side the steps are on), step_at, step_w, roof: height or 0, posts: n, wall side is opposite dir}
-func _porch(p: Dictionary) -> void:
-	var q: Array = p.rect; var y: float = p.get("y", 0.0) - 0.04; var gy: float = def.get("ground_y", -0.9); var g := Geo.new(); var n := Node3D.new(); n.name = "Porch"; root.add_child(n); var d: Vector3 = DIR[p.dir]; var bd := Mats.get_mat("wood_old"); var tr := Mats.get_mat(def.get("ext_trim", "trim_green")); var z_ax := absf(d.z) > .5; var c := Vector3((q[0] + q[2]) * .5, y, (q[1] + q[3]) * .5); var W: float = (q[2] - q[0]) if z_ax else (q[3] - q[1]); var D: float = (q[3] - q[1]) if z_ax else (q[2] - q[0]); var x := Vector3.UP.cross(d); var B := Basis(x, Vector3.UP, d); var k := int(W / .14)
-	for i in k: if rng.randf() > float(p.get("lost", .03)): g.box(bd, Transform3D(B * Basis(Vector3.RIGHT, rng.randf_range(-.004, .004)), c + x * (-W * .5 + (i + .5) * W / k) + Vector3.DOWN * (.015 + rng.randf() * .006)), Vector3(W / k - .008, .03, D))
-	_box_body(n, Transform3D(B, c + Vector3.DOWN * .06), Vector3(W, .12, D)); g.box(tr, Transform3D(B, c + d * (D * .5 + .012) + Vector3.DOWN * .12), Vector3(W + .04, .22, .03))
-	for i in int(W / .11): g.box(tr, Transform3D(B, c + x * (-W * .5 + i * .11) + d * (D * .5 - .02) + Vector3.DOWN * (.23 + (y - gy - .2) * .5)), Vector3(.05, y - gy - .2, .012))
-	var sa := float(p.get("step_at", 0.0)); var sw := float(p.get("step_w", 1.8)); var ns := maxi(2, int(round((y - gy) / .19))); var rh := (y - gy) / ns
-	for i in ns - 1: var sc := c + x * sa + d * (D * .5 + .15 + i * .29); g.box(bd, Transform3D(B, sc + Vector3.DOWN * (rh * (i + 1) + .02)), Vector3(sw, .04, .31), true); g.box(tr, Transform3D(B, sc + d * -.14 + Vector3.DOWN * (rh * (i + .5) + .03)), Vector3(sw, rh, .02), true)
-	var ra := c + x * sa + d * (D * .5); var rb := ra + d * (ns * .29) + Vector3.DOWN * (y - gy); var zz := (rb - ra).normalized(); var up := zz.cross(x).normalized(); if up.y < 0: up = -up
-	_box_body(n, Transform3D(Basis(up.cross(zz), up, zz), (ra + rb) * .5 + up * -.02), Vector3(sw, .08, ra.distance_to(rb) + .1), 16)
-	var rf: float = p.get("roof", 0.0)
-	if rf > 0.0:
-		var np := int(p.get("posts", 4)); var top := y + rf
-		for i in np:
-			var pc := c + x * lerpf(-W * .5 + .12, W * .5 - .12, i / float(np - 1)) + d * (D * .5 - .12); g.box(tr, Transform3D(B, pc + Vector3.UP * .55), Vector3(.16, 1.1, .16), true); g.box(tr, Transform3D(B, pc + Vector3.UP * (rf * .5 + .5)), Vector3(.11, rf - 1.0, .11), true); g.box(tr, Transform3D(B, pc + Vector3.UP * (rf - .1)), Vector3(.18, .16, .18))
-			for sg in [-1.0, 1.0]: if (i > 0 or sg > 0) and (i < np - 1 or sg < 0): _beam(g, tr, pc + Vector3.UP * (rf - .55), pc + x * sg * .42 + Vector3.UP * (rf - .1), .03, .06)
-			if i < np - 1:
-				var nx := c + x * lerpf(-W * .5 + .12, W * .5 - .12, (i + 1) / float(np - 1)) + d * (D * .5 - .12); var mid := (pc + nx) * .5; if absf((mid - c).dot(x) - sa) < sw * .5 + .2: continue
-				_beam(g, tr, pc + Vector3.UP * .88, nx + Vector3.UP * .88, .07, .05); _beam(g, tr, pc + Vector3.UP * .14, nx + Vector3.UP * .14, .05, .05); _box_body(n, Transform3D(B, mid + Vector3.UP * .5), Vector3(pc.distance_to(nx), 1.0, .06)); var bal := []
-				for j in int(pc.distance_to(nx) / .14): if rng.randf() > .16: bal.append(Transform3D(Basis.from_scale(Vector3(1, .82, 1)), pc.lerp(nx, (j + .5) / int(pc.distance_to(nx) / .14)) + Vector3.UP * .15))
-				_multi(n, "baluster", bal)
-		_beam(g, tr, c - x * W * .5 + d * (D * .5 - .12) + Vector3.UP * (rf + .06), c + x * W * .5 + d * (D * .5 - .12) + Vector3.UP * (rf + .06), .14, .16); var a0 := c - d * D * .5 + Vector3.UP * (rf + .75); var a1 := c + d * (D * .5 + .3) + Vector3.UP * (rf + .1); var N := (a1 - a0).cross(x).normalized(); if N.y < 0: N = -N
-		var hw := x * (W * .5 + .25); var L := a0.distance_to(a1); g.quad(Mats.get_mat(def.get("roofing", "slate")), [a0 - hw, a0 + hw, a1 + hw, a1 - hw], N, [Vector2(0, 0), Vector2(W, 0), Vector2(W, L), Vector2(0, L)]); var dn := Vector3.DOWN * .06; g.quad(bd, [a0 - hw + dn, a0 + hw + dn, a1 + hw + dn, a1 - hw + dn], -N, [Vector2(0, 0), Vector2(0, W), Vector2(L, W), Vector2(L, 0)], [], [], false); _beam(g, tr, a1 - hw, a1 + hw, .04, .16)
-	g.commit(n, "porch")
+func _trim(to: Node3D, piece: String, x: Transform3D) -> void: var m := MeshInstance3D.new(); m.mesh = Kit.mesh(piece); m.name = piece; m.transform = x; m.gi_mode = GeometryInstance3D.GI_MODE_STATIC; to.add_child(m)

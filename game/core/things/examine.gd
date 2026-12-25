@@ -15,7 +15,8 @@ func _later() -> void:
 	node.add_child(make(def)); for p in world.players(): if p.local: Game.say("There was a letter, on the floor by the front door.", p.pid)
 static func make(d: Dictionary) -> Node3D:
 	var m := Kit.inst(d.model); m.scale *= float(d.get("s", 1.0)); if d.has("rot3"): m.rotation_degrees = Vector3(d.rot3[0], d.rot3[1], d.rot3[2])
-	for q in ([m] if m is MeshInstance3D else m.find_children("*", "MeshInstance3D", true, false)): q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; q.visibility_range_end = 22.0
+	if d.model == "jewel_box": var q := Kit.inst("jewel_box_lid"); m.add_child(q); q.position = Vector3(0, .093, -.1); q.rotation.x = -1.75
+	for q in ([m] if m is MeshInstance3D else m.find_children("*", "MeshInstance3D", true, false)): q.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; q.visibility_range_end = 22.0
 	if d.has("text") or d.has("art"): Paper.skin(m, d)
 	return m
 func point() -> Vector3: return global_position + Vector3.UP * 0.02

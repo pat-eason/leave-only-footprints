@@ -1,4 +1,4 @@
-"""Composes ambientCG leaf scans (CC0) into sprays, ivy, grass and weed cards. -> game/assets/foliage/*.png
+"""Composes ambientCG scans (CC0) into the two grass cards. Leaves come from build_leaves.py. -> game/assets/foliage/*.png
 blender -b --factory-startup -P tools/blender/render_foliage.py -- <folder with LeafSet017, LeafSet024, ... unzipped>"""
 import bpy, math, random, sys, pathlib, colorsys
 from mathutils import Vector as V, Matrix as M, Euler
@@ -29,29 +29,7 @@ class Card:
 def cell(r, nx, ny): i, j = r.randrange(nx), r.randrange(ny); p = .004; return (i / nx + p, j / ny + p, (i + 1) / nx - p, (j + 1) / ny - p)
 def x(px, py, a, tip=0., roll=0.): return M.Translation((px, py, 0)) @ Euler((0, 0, a)).to_matrix().to_4x4() @ M.Diagonal((math.cos(roll), math.cos(tip), 1, 1))
 TW = flat((.045, .032, .022)); STEM = flat((.10, .11, .045))
-def spray(name, leaf, nx, size, seed, tints, asp=1.):
-    c = Card(seed); r = c.r
-    def twig(p, a, L, lv):
-        n = 9; px, py = p
-        for i in range(n):
-            b = a + r.gauss(0, .10); sl = L / n; c.quad(TW, x(px, py, b), .006 * (1 - lv * .28) * (1 - i / n * .5), sl * 1.1, (0, 0, 1, 1), (1, 1, 1)); px -= math.sin(b) * sl; py += math.cos(b) * sl; a = b
-            sd = 1 if i % 2 else -1
-            if lv < 2 and i > 0 and r.random() < .8: twig((px, py), a + sd * r.uniform(.5, .95), L * r.uniform(.36, .52), lv + 1)
-            if lv > 0 or i > 4:
-                for _ in range(1 if r.random() < .8 else 2): s_ = size * r.uniform(.55, 1.05); t = r.choice(tints); k = r.uniform(.62, 1.08); c.quad(leaf, x(px, py, a + r.choice((-1, 1)) * r.uniform(.3, 1.4), r.uniform(0, .9), r.uniform(0, .9)), s_ * asp, s_, cell(r, nx, 3), tuple(q * k for q in t), r.gauss(0, .15))
-    twig((0, -.49), 0, .62, 0); twig((-.03, -.30), .75, .45, 1); twig((.03, -.32), -.75, .45, 1); c.render(name)
-B = mat("LeafSet024"); MP = mat("LeafSet027"); IV = mat("LeafSet017"); GR = mat("Foliage001"); SD = mat("Foliage002"); WD = mat("LeafSet025")
-spray("spray_beech", B, 3, .105, 3, [(.62, .72, .52), (.74, .80, .50), (.95, .86, .46), (.52, .62, .46)]); spray("spray_maple", MP, 3, .135, 5, [(.75, .70, .62), (.62, .62, .52), (.85, .72, .55), (.55, .48, .42)])
-# ivy: overlapping leaves hanging off runners, thinning to the edge
-c = Card(7); r = c.r
-for q in range(9):
-    px, py, a = r.uniform(-.3, .3), -.47, r.gauss(0, .3)
-    for i in range(26): c.quad(TW, x(px, py, a), .006, .04, (0, 0, 1, 1), (1.2, 1.1, 1)); px -= math.sin(a) * .036; py += math.cos(a) * .036; a = a * .9 + r.gauss(0, .22)
-for i in range(330):
-    a = r.random() * 6.28; q = .47 * math.sqrt(r.random()); px, py = math.cos(a) * q * .92, math.sin(a) * q * .92
-    if r.random() < (q / .47) ** 5 * .8: continue
-    s_ = r.uniform(.06, .125); k = r.uniform(.35, .95) * (.45 + .55 * i / 330); t = r.choice([(.80, .92, .70), (.62, .78, .55), (.95, .95, .70), (1.1, .62, .42) if r.random() < .3 else (.7, .8, .6)]); c.quad(IV, x(px, py, r.gauss(0, .8) + pi, r.uniform(0, .8), r.uniform(0, .8)), s_ * 1.3, s_, cell(r, 2, 3), tuple(k * w for w in t))
-c.render("ivy")
+GR = mat("Foliage001"); SD = mat("Foliage002")
 # grass: a clump, some of it dead, some gone to seed
 for name, seed, n, seeds, dead in (("grass_a", 11, 95, 7, .45), ("grass_b", 12, 60, 13, .70)):
     c = Card(seed); r = c.r
@@ -60,10 +38,3 @@ for name, seed, n, seeds, dead in (("grass_a", 11, 95, 7, .45), ("grass_b", 12, 
         if i % (n // seeds + 1) == 3: j = r.randrange(4); u0 = (.10, .37, .60, .84)[j]; h = r.uniform(.62, .95); c.quad(SD, x(px, -.49, a), .16, h, (u0 - .02, .03, u0 + .16, .97), (.95, .85, .62), r.gauss(0, .12)); continue
         j = r.randrange(8); u0 = (.03, .14, .19, .33, .42, .535, .62, .725)[j]; h = r.uniform(.25, .88) * (1 - abs(px) * .8); k = r.uniform(.45, .95) * (.55 + .45 * i / n); t = (2.3, 1.05, 1.1) if r.random() < dead else r.choice([(.75, .72, .5), (1.05, .8, .55)]); c.quad(GR, x(px, -.49, a), .085, h, (u0, .10, u0 + .09, .93), tuple(k * w for w in t), r.gauss(0, .35))
     c.render(name)
-c = Card(15); r = c.r       # weeds
-for q in range(9):
-    px, py, a = r.gauss(0, .07), -.49, r.gauss(0, .38)
-    for i in range(16):
-        c.quad(STEM, x(px, py, a), .009 * (1 - i / 20), .05, (0, 0, 1, 1), (1, 1, 1)); px -= math.sin(a) * .045; py += math.cos(a) * .045; a += r.gauss(0, .07)
-        if i > 1: s_ = .20 * (1 - i / 22) * r.uniform(.7, 1.1); k = r.uniform(.4, .9); c.quad(WD, x(px, py, a + (1 if i % 2 else -1) * r.uniform(.6, 1.3), r.uniform(.2, 1.), r.uniform(0, .8)), s_, s_, cell(r, 3, 3), (k * .85, k * .82, k * .7))
-c.render("weed")

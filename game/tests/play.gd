@@ -32,7 +32,10 @@ func tap(k: String, i := 1) -> void:
 	inp(i)[k] = true; for n in 4: await get_tree().physics_frame
 	inp(i)[k] = false; for n in 4: await get_tree().physics_frame
 func hold(k: String, t: float, i := 1) -> void: inp(i)[k] = true; await wait(t); inp(i)[k] = false; await get_tree().physics_frame; await get_tree().physics_frame
-func look_at(v: Vector3, i := 1) -> void: var d := v - p(i).eye_pos(); p(i).yaw = atan2(-d.x, -d.z); p(i).pitch = atan2(d.y, Vector2(d.x, d.z).length()); for n in 3: await get_tree().physics_frame
+func look_at(v: Vector3, i := 1) -> void:      # puts the point in the middle of the picture, as a player would: over the shoulder the camera, not the eyes, does the aiming
+	for k in (4 if p(i).third else 1):
+		var d := v - (p(i).cam.global_position if k > 0 else p(i).eye_pos()); if d.length() < 0.25: break
+		p(i).yaw = atan2(-d.x, -d.z); p(i).pitch = atan2(d.y, Vector2(d.x, d.z).length()); for n in 3: await get_tree().physics_frame
 func put(x: float, y: float, z: float, i := 1) -> void: p(i).warp(Vector3(x, y, z), p(i).yaw); for n in 3: await get_tree().physics_frame
 ## walk in straight lines through waypoints, like a player holding forward
 func walk(pts: Array, i := 1, lim := 11.0) -> bool:

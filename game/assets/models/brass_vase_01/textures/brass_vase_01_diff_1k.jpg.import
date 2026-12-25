@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj2j505kg5r87"
-path.s3tc="res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.s3tc.ctex"
-path.etc2="res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.etc2.ctex"
+path.bptc="res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.bptc.ctex"
+path.astc="res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/models/brass_vase_01/textures/brass_vase_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.s3tc.ctex", "res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.etc2.ctex"]
+dest_files=["res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.bptc.ctex", "res://.godot/imported/brass_vase_01_diff_1k.jpg-5860bd640b998dd692b0d91494ecfa1d.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

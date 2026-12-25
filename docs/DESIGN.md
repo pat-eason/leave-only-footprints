@@ -37,7 +37,15 @@ From other games: Firewatch for a map as a thing in your hands; Dead Space for p
 
 **Light.** Daylight comes in at the windows and nowhere else. In the dark you stumble, and can't draw or photograph, so a lamp is worth its weight.
 
-**Hands on things.** Anything you can use gets an outline and a button prompt beside it when you are near and roughly facing it. Lifting something brings it into your hands and the camera in with it. In third person the camera sits close behind the right shoulder, and the left trigger tightens it on whatever you hold.
+**The air and the water.** Dust hangs in the rooms and shows only where light falls. Walking, slamming a door, dropping a floor or dragging a chair stirs up more, which thickens the light shafts until it settles. Standing water runs as a height field: you leave a wake, crates float, and light thrown back off it moves on the walls. You can wade in up to your shoulders. Turning, crouching and simply standing move the water too, moving fast throws spray, and your clothes drip after you climb out.
+
+**Weather and neglect.** Every stain has a cause. Water comes in at a hole in the roof, a chimney, the tower valley, the burst tank or a broken window. It marks the ceiling, runs down the wall, brings the plaster off, feeds the mould and rots the floor beneath. Some of it is still dripping. Broken panes lie where they fell.
+
+**What lives here.** Mice, a rat, cluster flies, spiders, silverfish, woodlice, beetles, a moth that finds your lamp, and bats in the attic. They keep away from you and your light, stir the dust, cast shadows, and never affect play. Each player sees their own.
+
+**Sound.** The house works out its own acoustics from its plan. Every room has a decay time from its size, surfaces and furniture. Sound reaches you through the best route of open doors and stairs, loses treble at each corner, and comes through a closed door or a wall muffled by its weight. Opening a door changes it all.
+
+**Hands on things.** You reach for the handle to open a door, put your palms on furniture to shove it out of the way, and turn an object over by turning your wrist. Anything you can use gets an outline and a button prompt beside it when you are near and roughly facing it. Lifting something brings it into your hands and the camera in with it. In third person the camera sits close behind the right shoulder, and the left trigger tightens it on whatever you hold.
 
 **Leaving.** You go home by walking back to the van.
 
@@ -70,24 +78,32 @@ The layout follows published 1880s plans, mainly Designs 305 and 306 in *Shoppel
 
 Median frame time in five heavy spots, one player, M1 Pro, 1920×1080 output. Every tier except Ultra draws fewer pixels than that and upscales, so these are not native-1080p figures:
 
-| Tier | Render scale | Frame | About |
-|---|---|---|---|
-| Low | 60% | 9–10 ms | 99–116 fps |
-| Medium | 59% | 15–20 ms | 51–68 fps |
-| High | 77% | 22–29 ms | 34–45 fps |
-| Ultra | 100% | 32–71 ms | 14–31 fps |
+| Tier | Render scale | The house | About | Setup room |
+|---|---|---|---|---|
+| Low | 60% | 13–17 ms | 60–78 fps | 7 ms |
+| Medium | 59% | 14–17 ms | 60–71 fps | 8 ms |
+| High | 77% | 21–25 ms | 41–48 fps | 11 ms |
+| Ultra | 100% | 27–36 ms | 28–37 fps | not measured |
+| Medium, split screen | 50% a half | 17–23 ms | 44–58 fps | not measured |
 
-The slowest 5% of frames in the foyer and kitchen took 26–28 ms on Medium and 38–40 ms on High. Split screen has not been measured since the lighting and foliage were rebuilt. An earlier version of this table was measured in a 1600×900 window by mistake, so the two can't be compared.
+The slowest 5% of frames are within 2 ms of these up to High. On Ultra they are up to 4 ms slower, and 43 ms in the cellar. The flooded cellar is the heaviest spot on every tier. The machine ran slow on the day these were taken: a build that had measured 12–13 ms on Medium earlier read 14–16 ms alongside them. A second person on Medium costs about 0.6 ms.
+
+Each room's reflections are drawn once, behind the loading screen. That adds about 2.5 seconds to loading, and longer the first time the game ever runs. Without it, every new room stuttered as you walked in.
 
 Ultra lights each window with a true rectangular light. The other tiers use a soft spot light instead, which is far cheaper.
 
-Low turns off bounce light, volumetric fog and most scatter, and is the starting point for Switch 2.
+Low turns off bounce light, volumetric fog and most scatter, and is the starting point for Switch 2. It now saves very little over Medium in the house, so it needs its own round of cuts before that port.
 
 ## Not done yet
 
 - **Harrow Woolen Mill**, the second location, is a locked entry on the corkboard.
 - Internet play is by address. Console and Steam versions need their own invites; `core/net.gd` keeps the connection in one place for that.
 - Handwriting uses fonts installed on the computer, so it looks different on Windows. Ship an open-licence font.
-- Characters use stock motion with IK on top, and still look it. Climbing and dumbwaiter motion would benefit most from custom animation.
-- Faces, hands and hair are the weakest models.
+- Hair is the weakest part of the characters: the short cuts read as caps from some angles, and the afro is noisy in direct sun. Faces still look a little like dolls in flat light.
+- Walking, stairs, limping, crawling and reaching are worked out from published gait curves. Emotes still use library clips.
+- The clothes heaps are angular at the outline, and one rag lies too flat.
+- The coal in the cellar has hard edges, the curls of loose wallpaper do not line up with the print behind them, and the pines outside are thin on needles.
+- The baked light was traced before the broken panes took their final shapes, so the patches on the floor are close to the holes in the glass but not exact.
+- The sound of lath-and-plaster walls is an estimate; no measured figures turned up.
+- Nothing checks the garage for overlapping objects; `overlap` only knows the Ashby House.
 - Never tested with real people, on Windows, or over a real internet connection.

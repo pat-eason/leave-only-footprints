@@ -1,0 +1,10 @@
+	// flood: dark and shining up to a hand above the water, and the lines it left when it stood higher
+	if (wp.y < flood_top + 0.75) {
+		vec4 wa = texture(masks, vec2(wp.x + wp.z, wp.y * 0.6) * 0.9); vec4 wb = texture(masks, vec2(wp.x - wp.z, wp.y) * 3.1); float hw = wp.y - water_y + (wa.r - 0.5) * 0.16 + (wb.g - 0.5) * 0.04; float wt_ = 1.0 - smoothstep(0.015, 0.15, hw); float damp_ = (1.0 - smoothstep(0.10, 0.55, hw)) * 0.45; float k = max(wt_, damp_);
+		float por = 1.0 - METALLIC; ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(1.0 + 0.22 * k * por)) * mix(1.0, 0.42, k * por); ROUGHNESS = mix(ROUGHNESS, 0.16 + 0.22 * wb.r, wt_ * 0.85); SPECULAR = mix(SPECULAR, 0.5, wt_);
+		float o = wp.y - flood_top + (wa.g - 0.5) * 0.020 + (wb.r - 0.5) * 0.006; float bits_ = smoothstep(0.38, 0.62, wb.b * 0.6 + wa.b * 0.45); float line_ = 0.60 * smoothstep(0.030, 0.0, o - 0.21) * smoothstep(-0.007, 0.0, o - 0.21) + 0.35 * smoothstep(0.016, 0.0, abs(o - 0.34)) + 0.30 * smoothstep(0.02, 0.0, abs(o + 0.12));      // each mark sharp below, bled upward
+		ALBEDO = mix(ALBEDO, ALBEDO * 0.35 + vec3(0.060, 0.050, 0.035), line_ * mix(0.35, 1.0, bits_) * (1.0 - wt_ * 0.8)); ALBEDO *= 1.0 - 0.22 * smoothstep(0.23, 0.12, o) * (1.0 - wt_);      // stone that has been under stays a shade darker
+		// salts: the wall draws the wet up through itself, and where it dries, a hand to a metre above the old waterline, they come out white
+		float up_ = o - 0.30 - 0.55 * textureLod(masks, vec2(wp.x + wp.z, 0.4) * 0.21, 1.0).r - 0.20 * wa.g; float salt_ = smoothstep(-0.16, -0.01, up_) * smoothstep(0.07, 0.0, up_) * smoothstep(0.40, 0.66, wb.g * 0.65 + wa.r * 0.4) * (1.0 - abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y)) * por; ALBEDO = mix(ALBEDO * (1.0 - 0.16 * smoothstep(0.05, -0.10, up_) * por * step(-0.2, o)), vec3(0.42, 0.41, 0.38), salt_ * 0.55);
+		float silt_ = smoothstep(0.35, 0.9, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * step(wp.y, flood_top - 0.02) * smoothstep(0.02, 0.10, hw); ALBEDO = mix(ALBEDO, vec3(0.115, 0.095, 0.066) * (0.8 + 0.4 * wb.g), silt_ * 0.75);
+	}

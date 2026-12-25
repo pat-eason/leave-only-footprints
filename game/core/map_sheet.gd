@@ -65,7 +65,7 @@ func paint(c: Control) -> void:
 			if (i + 1) / float(py.size()) > k + 0.001 and k < 1.0: continue
 			var a: Vector2 = py[i]; var b: Vector2 = py[(i + 1) % py.size()]; var cuts := []; var L := a.distance_to(b); var d := (b - a) / maxf(L, 0.001)
 			for o in bl.openings:
-				if o.level != level or o.get("type", "") in ["skip", "hatch"]: continue
+				if o.level != level or o.get("type", "") in ["skip", "hatch", "transom"]: continue
 				var q := Vector2(o.at[0], o.at[1]); var t := (q - a).dot(d); if t < 0 or t > L or absf((q - a).cross(d)) > 0.12: continue
 				cuts.append([t - o.w * 0.5, t + o.w * 0.5, o])
 			cuts.sort_custom(func(x, y): return x[0] < y[0]); var s := 0.0

@@ -170,5 +170,60 @@
  "van_start": {
   "session": "IyC4ttdWunHkqfmhoQ00",
   "prompt": "an old van door shuts, the starter cranks, the engine catches"
+ },
+ "scrape": {
+  "session": "WwiNt61MQSpyN3DJtyMk",
+  "hits": true
+ },
+ "knob": {
+  "session": "Suf1y8Bb38fFw4Hsjz74"
+ },
+ "wade": {
+  "session": "DUCUedlGBvPSVxE7DauD",
+  "hits": true,
+  "gap": 30,
+  "th": 0.1
+ },
+ "drip": {
+  "takes": [
+   "R6UMnRxeiqKZEPNbF8Di",
+   "GculZZIciD1NR4vtkC6D",
+   "zIr7qfcROHZjD7pvARow",
+   "KfCKuenkXxaYB4F01qlj"
+  ]
+ },
+ "fly_buzz": {
+  "takes": [
+   "7nPf1uxur1GJHZXNVaqQ",
+   "r8LY2tI4SN0CPX48Oibt"
+  ],
+  "max": 4.2
+ },
+ "scurry": {
+  "takes": [
+   "2TzEiZSP6gQPWpeGAh3j",
+   "MK8lw0McfnUr9N3m762a",
+   "XpP1jwii02AjDR6oQ1cf"
+  ]
+ },
+ "squeak": {
+  "takes": [
+   "CCUGOEsdN0cGbQwYiTbJ",
+   "tKnxwxRdjMRxWzti6MEi"
+  ]
+ },
+ "bat_wing": {
+  "takes": [
+   "Aq989H19F9hNLGdxJP2k",
+   "jdF4V8UuuTixJiTICFgu"
+  ]
+ },
+ "steps_glass": {
+  "takes": [
+   "y12zW7qo72S9cKVb23eq",
+   "ylaQJF9zPjCYVfSjzGiq",
+   "876SrHUPUsHXwD3sViDa"
+  ],
+  "max": 0.75
  }
 }

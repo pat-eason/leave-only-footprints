@@ -24,7 +24,7 @@ func build(s: Session) -> void:
 	scale_l = Label3D.new(); scale_l.font_size = 34; scale_l.pixel_size = 0.001; scale_l.modulate = Color(0.2, 0.24, 0.18); scale_l.shaded = false; scale_l.no_depth_test = false; s.world.add_child(scale_l); scale_l.position = Vector3(L.scale[0], L.scale[1], L.scale[2]); scale_l.rotation_degrees = Vector3(-90, L.scale[3], 0)
 func _spot(g: String, pid: int, at: Vector3) -> GearSpot:
 	var q := GearSpot.new(); q.g = g; q.owner_pid = pid; q.gar = self; q.world = ses.world; q.spread = 0.15; q.reach = 2.3; ses.world.add_child(q); q.global_position = at; var m := Kit.inst(Game.GEAR[g].model); q.add_child(m); var b := Kit.aabb(m); var k := minf(0.42 / maxf(maxf(b.size.x, b.size.z), 0.01), 1.0); if b.size.y > 0.5: m.rotation.x = -PI / 2; k = minf(0.62 / b.size.y, 1.0); b = Kit.aabb(m)
-	m.scale *= k; m.position.y = -Kit.aabb(m).position.y * k if b.size.y <= 0.5 else 0.05; for v in ([m] if m is MeshInstance3D else m.find_children("*", "MeshInstance3D", true, false)): v.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	m.scale *= k; m.position.y = -Kit.aabb(m).position.y * k if b.size.y <= 0.5 else 0.05; for v in ([m] if m is MeshInstance3D else m.find_children("*", "MeshInstance3D", true, false)): v.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	return q
 func refresh() -> void:
 	var L: Dictionary = ses.world.def.prep; var t := []
